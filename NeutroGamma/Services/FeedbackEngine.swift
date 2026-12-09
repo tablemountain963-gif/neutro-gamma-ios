@@ -122,7 +122,7 @@ final class FeedbackEngine {
         prepareAudio()
         guard audioReady else { return }
         let sampleRate = 44_100.0
-        let total = freqs.reduce(0) { $0 + duration + gap }
+        let total = Double(freqs.count) * (duration + gap)
         let frames = Int(sampleRate * total)
         guard let buffer = AVAudioPCMBuffer(pcmFormat: audio.mainMixerNode.outputFormat(forBus: 0), frameCapacity: AVAudioFrameCount(frames)) else { return }
         buffer.frameLength = AVAudioFrameCount(frames)
