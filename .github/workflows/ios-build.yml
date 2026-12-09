@@ -89,8 +89,10 @@ jobs:
           xcodebuild test \
             -project NeutroGamma.xcodeproj \
             -scheme NeutroGamma \
-            -destination "id=${UDID}" \
+            -destination "platform=iOS Simulator,id=${UDID},arch=arm64" \
             -only-testing:NeutroGammaTests \
+            ONLY_ACTIVE_ARCH=YES \
+            ARCHS=arm64 \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \

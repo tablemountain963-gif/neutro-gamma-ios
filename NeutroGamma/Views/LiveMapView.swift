@@ -57,7 +57,7 @@ struct LiveMapView: View {
     }
 
     private var changeColor: Color {
-        guard store.dayChange.trust == .tradier, let points = store.dayChange.points else { return Theme.text2 }
+        guard store.dayChange.isTrusted, let points = store.dayChange.points else { return Theme.text2 }
         return points >= 0 ? Theme.teal : Theme.coral
     }
 

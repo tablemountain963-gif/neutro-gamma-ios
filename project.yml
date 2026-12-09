@@ -6,22 +6,24 @@ options:
   createIntermediateGroups: true
   groupSortPosition: top
 settings:
-  SWIFT_VERSION: "5.0"
-  MARKETING_VERSION: "1.0.0"
-  CURRENT_PROJECT_VERSION: "1"
-  IPHONEOS_DEPLOYMENT_TARGET: "17.0"
-  TARGETED_DEVICE_FAMILY: "1"
-  CODE_SIGN_STYLE: Manual
-  CODE_SIGNING_ALLOWED: NO
-  CODE_SIGNING_REQUIRED: NO
-  CODE_SIGN_IDENTITY: ""
-  DEVELOPMENT_TEAM: ""
-  SUPPORTS_MACCATALYST: NO
-  SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
-  SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
-  ENABLE_USER_SCRIPT_SANDBOXING: NO
-  SWIFT_STRICT_CONCURRENCY: minimal
-  SWIFT_TREAT_WARNINGS_AS_ERRORS: NO
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGNING_REQUIRED: NO
+    CODE_SIGN_IDENTITY: ""
+    DEVELOPMENT_TEAM: ""
+    SUPPORTS_MACCATALYST: NO
+    SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+    SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    ALWAYS_SEARCH_USER_PATHS: NO
+    SWIFT_STRICT_CONCURRENCY: minimal
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: NO
 targets:
   NeutroGamma:
     type: application
@@ -41,6 +43,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.skeleton.neutrogamma
         PRODUCT_NAME: NeutroGamma
+        SWIFT_VERSION: "5.0"
+        ALWAYS_SEARCH_USER_PATHS: NO
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Neutro Gamma
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
@@ -63,6 +67,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.skeleton.neutrogamma.widget
         PRODUCT_NAME: NeutroWidget
+        SWIFT_VERSION: "5.0"
+        ALWAYS_SEARCH_USER_PATHS: NO
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: NeutroWidget/Info.plist
         CODE_SIGN_ENTITLEMENTS: NeutroWidget/NeutroWidget.entitlements
@@ -84,6 +90,10 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.skeleton.neutrogamma.tests
+        PRODUCT_NAME: NeutroGammaTests
+        PRODUCT_MODULE_NAME: NeutroGammaTests
+        SWIFT_VERSION: "5.0"
+        ALWAYS_SEARCH_USER_PATHS: NO
         GENERATE_INFOPLIST_FILE: YES
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/NeutroGamma.app/NeutroGamma"
         BUNDLE_LOADER: "$(TEST_HOST)"

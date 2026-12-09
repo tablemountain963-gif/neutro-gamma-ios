@@ -64,7 +64,7 @@ struct GammaMapView: View {
 
     private var spotValue: String {
         let px = Fmt.px(store.displaySpot)
-        if store.dayChange.trust == .tradier { return px + " " + store.dayChange.headline }
+        if store.dayChange.isTrusted { return px + " " + store.dayChange.headline }
         return px
     }
 
@@ -318,8 +318,8 @@ struct StrikeRowView: View {
         let positive = gex >= 0
         let fraction = store.barScale.fraction(absValue: abs(gex), maxAbs: maxAbs)
         let alpha = positive ? 0.15 + 0.13 * fraction : 0.15 + 0.17 * fraction
-        let isKing = row.badges.contains(.king)
-        let isCall = row.strike == store.ladder?.callWall || row.badges.contains(.ceiling)
+            let isKing = isKingFlag
+            let isCall = row.strike == store.ladder?.callWall || row.badges.contains(.ceiling)
         ZStack(alignment: .leading) {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill((positive ? Theme.sky : Theme.crimson).opacity(alpha))
@@ -351,19 +351,35 @@ struct StrikeRowView: View {
             }
         }
         .frame(height: 50)
-        .overlay {
-            if row.isNearestToSpot {
-                RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Color.white, lineWidth: 1.5)
-            }
-        }
         .background(scrubbed ? Color.white.opacity(0.07) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Strike \(row.strikeText) \(row.badgeText) net gex \(Fmt.cg(row.gex))")
+        .accessibilityLabel(accessibilityName)
     }
+
+    private var isPutWall: Bool {
+        if let put = store.ladder?.putWall, abs(put - row.strike) < 0.01 { return true }
+        return false
+    }
+
+    private var accessibilityName: String {
+        let badge = StrikeCallout.title(isKing: isKingFlag, isPutWall: isPutWall, codes: row.badgeText) ?? row.badgeText
+        return "Strike \(row.strikeText) \(badge) net gex \(Fmt.cg(row.gex))"
+    }
+
+    private var isKingFlag: Bool { row.badges.contains(.king) }
 
     @ViewBuilder private func strikeLabel(isKing: Bool, isCall: Bool) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            if isKing {
+            if isKing && isPutWall {
+                Text(row.strikeText)
+                    .font(Theme.mono(15, .bold))
+                    .foregroundStyle(Theme.amber)
+                Text("KING · PUT WALL · KF")
+                    .font(Theme.sans(8, .heavy))
+                    .foregroundStyle(Theme.amber)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+            } else if isKing {
                 Text("\(row.strikeText) \(row.badgeText.isEmpty ? "K" : row.badgeText)")
                     .font(Theme.mono(13, .bold))
                     .foregroundStyle(Theme.amber)

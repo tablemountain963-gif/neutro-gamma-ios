@@ -55,7 +55,16 @@ struct QuotedFlip: Equatable {
     var primaryText: String { primary.map { Fmt.px($0) } ?? "none" }
 }
 
-enum DayChangeTrust: Equatable { case tradier, unverified }
+enum DayChangeTrust: Equatable { case tradier, dashboard, unverified }
+
+enum StrikeCallout {
+    /// One badge when the king node and the put wall are the same strike.
+    static func title(isKing: Bool, isPutWall: Bool, codes: String) -> String? {
+        if isKing && isPutWall { return "KING · PUT WALL · KF" }
+        if isKing { return codes.isEmpty ? "K" : codes }
+        return nil
+    }
+}
 
 struct DayChange: Equatable {
     var points: Double?
@@ -65,7 +74,7 @@ struct DayChange: Equatable {
 
     var headline: String {
         switch trust {
-        case .tradier:
+        case .tradier, .dashboard:
             guard let points else { return "—" }
             let pct = percent.map { " (" + Fmt.sgn($0 * 100) + "%)" } ?? ""
             return Fmt.sgn(points) + pct
@@ -75,18 +84,40 @@ struct DayChange: Equatable {
         }
     }
 
-    /// Tradier prevClose wins. `prior_close_spot` is never read: ITM's value was 728.08 on 2026-12-08 against a ~721.05 close.
-    static func resolve(spot: Double?, quotedChange: Double?, raw: Data?) -> DayChange {
-        if let spot, let prev = tradierPrevClose(in: raw), prev > 0, abs(prev - spot) / spot < 0.15 {
+    var isTrusted: Bool { trust != .unverified }
+
+    /// Tradier prevClose wins. Otherwise the dashboard's own prior (spec tape 721.14, or `prior_close_ref`).
+    /// ITM `prior_close_spot` on state and the live grid is never read.
+    static func resolve(spot: Double?, quotedChange: Double?, raw: Data?, dashboardPrior: Double? = nil) -> DayChange {
+        if let spot, let prev = tradierPrevClose(in: raw), sane(prev, spot: spot) {
             let pts = spot - prev
             return DayChange(points: pts, percent: pts / prev, trust: .tradier, note: "vs Tradier prev close")
         }
+        let prior = dashboardPrior ?? rootDashboardPrior(in: raw)
+        if let spot, let prior, sane(prior, spot: spot) {
+            let pts = spot - prior
+            return DayChange(points: pts, percent: pts / prior, trust: .dashboard, note: "vs prior close")
+        }
         if quotedChange != nil {
             return DayChange(points: quotedChange, percent: nil, trust: .unverified,
-                             note: "Not Tradier prev close. ITM prior_close_spot is ignored.")
+                             note: "Day change unverified. ITM prior close is not used.")
         }
         return DayChange(points: nil, percent: nil, trust: .unverified,
                          note: "Day change unverified. ITM prior close is not used.")
+    }
+
+    private static func sane(_ prior: Double, spot: Double) -> Bool {
+        prior > 0 && spot != 0 && abs(prior - spot) / spot < 0.15
+    }
+
+    /// Top-level dashboard prior only. Nested `prior_close_spot` is the ITM field and is skipped.
+    static func rootDashboardPrior(in data: Data?) -> Double? {
+        guard let data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        for key in ["prior_close_ref", "dashboard_prior_close"] {
+            if let n = obj[key] as? Double { return n }
+            if let n = obj[key] as? Int { return Double(n) }
+        }
+        return nil
     }
 
     static func tradierPrevClose(in data: Data?) -> Double? {

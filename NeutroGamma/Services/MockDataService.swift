@@ -47,6 +47,8 @@ struct DemoLoad {
     var bars: BarsPayload?
     var sessionHigh: Double?
     var sessionLow: Double?
+    /// Dashboard prior from the fixture (721.14 on the spec tape). Not ITM's prior_close_spot.
+    var dashboardPrior: Double?
     var footnote: String
 }
 
@@ -54,11 +56,11 @@ enum MockDataService {
     static func load(tape: DemoTape, symbol: String) -> DemoLoad {
         if symbol == "QQQ" {
             let data = FixtureBook.data(named: "api_tick_QQQ")
-            return DemoLoad(response: decode(TickResponse.self, data), raw: data, gmap: nil, bars: nil, sessionHigh: nil, sessionLow: nil,
-                            footnote: "QQQ close fixture. Day change stays unverified unless the payload has Tradier prevClose.")
+            return DemoLoad(response: decode(TickResponse.self, data), raw: data, gmap: nil, bars: nil, sessionHigh: nil, sessionLow: nil, dashboardPrior: nil,
+                            footnote: "QQQ close fixture. Day change stays unverified unless the payload has Tradier prevClose or the dashboard prior.")
         }
         if symbol == "IWM" {
-            return DemoLoad(response: nil, raw: nil, gmap: nil, bars: nil, sessionHigh: nil, sessionLow: nil,
+            return DemoLoad(response: nil, raw: nil, gmap: nil, bars: nil, sessionHigh: nil, sessionLow: nil, dashboardPrior: nil,
                             footnote: "No IWM capture is in the demo fixtures.")
         }
         switch tape {
@@ -66,18 +68,18 @@ enum MockDataService {
             let data = FixtureBook.data(named: "SYNTHETIC_scenario_spec_snapshot_SPY")
             let extras = decode(DemoExtras.self, data)
             return DemoLoad(response: decode(TickResponse.self, data), raw: data, gmap: nil, bars: nil,
-                            sessionHigh: extras?.sessionHigh, sessionLow: extras?.sessionLow,
-                            footnote: "The spec clock 9:25:16 PM is 21:15:16 ET. This file is the labelled synthetic overlay, not that overnight capture.")
+                            sessionHigh: extras?.sessionHigh, sessionLow: extras?.sessionLow, dashboardPrior: extras?.priorClose,
+                            footnote: "The spec clock 9:25:16 PM is 21:15:16 ET. This file is the labelled synthetic overlay, not that overnight capture. Day change uses the dashboard prior 721.14.")
         case .dec8:
             let tick = FixtureBook.data(named: "api_tick_SPY_with_hist")
             let gmap = FixtureBook.data(named: "api_gmap_SPY")
             let bars = storePayload(BarsPayload.self, file: "data_bars_SPY", key: "bars/SPY")
             return DemoLoad(response: decode(TickResponse.self, tick), raw: tick, gmap: decode(GmapResponse.self, gmap), bars: bars,
-                            sessionHigh: bars?.vol?.sessionHigh, sessionLow: bars?.vol?.sessionLow,
+                            sessionHigh: bars?.vol?.sessionHigh, sessionLow: bars?.vol?.sessionLow, dashboardPrior: nil,
                             footnote: "Dec 8 15:54 ET close. Flip is the Gamma Map re-priced level when this gmap matches the capture.")
         case .overnight:
             let data = FixtureBook.data(named: "SYNTHETIC_api_tick_SPY_overnight")
-            return DemoLoad(response: decode(TickResponse.self, data), raw: data, gmap: nil, bars: nil, sessionHigh: nil, sessionLow: nil,
+            return DemoLoad(response: decode(TickResponse.self, data), raw: data, gmap: nil, bars: nil, sessionHigh: nil, sessionLow: nil, dashboardPrior: nil,
                             footnote: "Synthetic overnight wrapper. A stored overnight record with no z / gamma_scope leaves the ladder empty.")
         }
     }
@@ -101,9 +103,12 @@ enum MockDataService {
 }
 
 private struct DemoExtras: Decodable {
+    /// Authored dashboard prior on the spec snapshot (721.14). Not the ITM grid field.
+    var priorClose: Double?
     var sessionHigh: Double?
     var sessionLow: Double?
     enum CodingKeys: String, CodingKey {
+        case priorClose = "prior_close_spot"
         case sessionHigh = "session_high"
         case sessionLow = "session_low"
     }

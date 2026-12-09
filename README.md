@@ -57,7 +57,7 @@ GEX is dollars of dealer hedging per $1 move. Calls are positive and puts are ne
 
 One **Flip** is shown. It is the ladder’s re-priced flip (strike GEX and one ATM IV) when the Gamma Map response matches this spot, otherwise the cumulative crossing. A second figure, when it is on screen, is labelled **Cumulative flip** (or **none**) or **Zero γ (chain)**.
 
-Day change does **not** use ITM `prior_close_spot` (728.08 on 12/8, against a close near 721.05). If a payload carries Tradier `prevClose`, that is the change. Otherwise the figure is marked **unverified**. A server fix is separate from this app.
+Day change uses Tradier `prevClose` when the payload has it, otherwise the dashboard's own prior (the spec tape's 721.14, or `prior_close_ref`). ITM `prior_close_spot` from the state and live grid is not used. After hours the status pill reads **OVERNIGHT**. A strike that is both the king and the put wall shows one badge, **KING · PUT WALL · KF**. The spot row has no white box.
 
 An overnight record that is missing `z` / `gamma_scope` has an empty strike list. The ladder says so instead of drawing a fake book.
 

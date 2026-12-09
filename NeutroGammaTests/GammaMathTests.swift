@@ -72,6 +72,17 @@ final class GammaMathTests: XCTestCase {
         XCTAssertNotEqual(day.points ?? 0, 722.45 - 728.08, accuracy: 0.01)
     }
 
+    func testDashboardPriorCloseIsNotTheITMField() {
+        let day = DayChange.resolve(spot: 722.45, quotedChange: nil, raw: Data(#"{"prior_close_spot":728.08}"#.utf8), dashboardPrior: 721.14)
+        XCTAssertEqual(day.trust, .dashboard)
+        XCTAssertEqual(day.points ?? 0, 722.45 - 721.14, accuracy: 0.001)
+        XCTAssertEqual(day.percent ?? 0, (722.45 - 721.14) / 721.14, accuracy: 0.00001)
+        let ref = DayChange.resolve(spot: 722.45, quotedChange: nil, raw: Data(#"{"prior_close_ref":721.14}"#.utf8))
+        XCTAssertEqual(ref.trust, .dashboard)
+        XCTAssertEqual(StrikeCallout.title(isKing: true, isPutWall: true, codes: "KF"), "KING · PUT WALL · KF")
+        XCTAssertEqual(StrikeCallout.title(isKing: true, isPutWall: false, codes: "K"), "K")
+    }
+
     func testDayChangeUsesTradierPrevClose() {
         let raw = Data(#"{"quote":{"prevClose":721.14}}"#.utf8)
         let day = DayChange.resolve(spot: 722.45, quotedChange: nil, raw: raw)

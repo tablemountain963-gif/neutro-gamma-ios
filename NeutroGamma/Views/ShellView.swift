@@ -85,14 +85,14 @@ struct StatusBar: View {
     }
 
     private var mode: (text: String, color: Color, pulse: Bool) {
-        let overnight = store.tick?.overnight?.on == true || store.cap?.overnight == true
-        if overnight { return ("OVERNIGHT", Theme.amber, false) }
         let session = MarketCalendar.sessionOf(Date())
+        let overnight = store.tick?.overnight?.on == true || store.cap?.overnight == true || session == .ah
+        if overnight { return ("OVERNIGHT", Theme.amber, false) }
         if store.demoMode {
             switch session {
             case .closed: return ("DEMO · CLOSED", Theme.text2, false)
             case .pre: return ("DEMO · PRE", Theme.amber, false)
-            case .ah: return ("DEMO · AFTER", Theme.amber, false)
+            case .ah: return ("OVERNIGHT", Theme.amber, false)
             case .rth: return ("DEMO", Theme.amber, false)
             }
         }
@@ -100,7 +100,7 @@ struct StatusBar: View {
         switch session {
         case .closed: return ("CLOSED", Theme.text2, false)
         case .pre: return ("PRE", Theme.amber, false)
-        case .ah: return ("AFTER", Theme.amber, false)
+        case .ah: return ("OVERNIGHT", Theme.amber, false)
         case .rth:
             if FeedWatchdog.isStale(ageSeconds: age, session: .rth) {
                 let seconds = age ?? 0

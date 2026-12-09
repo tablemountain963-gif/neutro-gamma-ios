@@ -108,6 +108,7 @@ final class TerminalStore {
     var emStraddle: Double?
     var sessionHigh: Double?
     var sessionLow: Double?
+    var dashboardPrior: Double?
     var footnote: String = ""
     var banner: String?
     var phase: SessionPhase = .closed
@@ -338,6 +339,7 @@ final class TerminalStore {
     func loadDemo() {
         let load = MockDataService.load(tape: demoTape, symbol: symbol)
         footnote = load.footnote
+        dashboardPrior = load.dashboardPrior
         tick = load.response?.tick
         cap = load.response?.cap
         hist = load.response?.hist
@@ -543,7 +545,7 @@ final class TerminalStore {
         if sessionLow == nil { sessionLow = bars?.vol?.sessionLow }
         positions = OpenPositionsSummary.make(tick: tick)
         telemetry = TelemetryHeader.make(tick: tick, serverTs: serverTs, recvAt: recvAt, cap: cap, meta: decodePayload(MetaPayload.self, key: "meta"), leader: leader, now: millisNow())
-        dayChange = DayChange.resolve(spot: spot, quotedChange: tick?.spots[symbol]?.chg, raw: tickJSON.flatMap { try? JSONEncoder().encode($0) })
+        dayChange = DayChange.resolve(spot: spot, quotedChange: tick?.spots[symbol]?.chg, raw: tickJSON.flatMap { try? JSONEncoder().encode($0) }, dashboardPrior: demoMode ? dashboardPrior : nil)
         let gmapMatches = gmapMatchesSpot(spot)
         var chain: Double?
         if let stateSpot = state?.spot, let spot, spot != 0, abs(spot - stateSpot) / spot < 0.005 {
