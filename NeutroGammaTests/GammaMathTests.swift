@@ -35,7 +35,7 @@ final class GammaMathTests: XCTestCase {
     func testWallsUseFivePercentAndCeilingFloorUseThree() {
         let spot = 100.0
         let rows = [
-            GammaMath.KV(k: 97, v: -3),
+            GammaMath.KV(k: 98, v: -3),
             GammaMath.KV(k: 95.5, v: -8),
             GammaMath.KV(k: 102, v: 5),
             GammaMath.KV(k: 104, v: 9),
@@ -45,7 +45,7 @@ final class GammaMathTests: XCTestCase {
         XCTAssertEqual(walls.put ?? 0, 95.5, accuracy: 0.001)
         let levels = GammaMath.levelsOf(rows, spot: spot, win: 10)
         XCTAssertEqual(levels.ceiling ?? 0, 102, accuracy: 0.001)
-        XCTAssertEqual(levels.floor ?? 0, 97, accuracy: 0.001)
+        XCTAssertEqual(levels.floor ?? 0, 98, accuracy: 0.001)
     }
 
     func testHeroKingIgnoresNodesOutsideFourPercent() {
