@@ -8,13 +8,14 @@ struct RootView: View {
     var body: some View {
         VStack(spacing: 0) {
             StatusBar()
-            TickerBar()
+            if store.page.showsSymbolPicker { TickerBar() }
             Group {
                 switch store.page {
                 case .dock(.gamma): GammaMapView()
                 case .dock(.live): LiveMapView()
                 case .dock(.signals): SignalsView()
                 case .dock(.trades): TradesView()
+                case .moreList: MoreListView()
                 case .module(let module): ModuleView(module: module)
                 }
             }
@@ -63,95 +64,88 @@ struct StatusBar: View {
     @Environment(TerminalStore.self) private var store
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             Text("NEUTRO")
-                .font(Theme.sans(12, .bold))
-                .tracking(1.2)
-                .foregroundStyle(Theme.text1)
+                .font(Theme.sans(14, .bold))
+                .tracking(2.4)
+                .foregroundStyle(Theme.goldPale)
                 .fixedSize()
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(Array(headerChips.enumerated()), id: \.offset) { _, item in
-                        chip(item.text, item.color, pulse: item.pulse)
-                    }
-                }
-                .fixedSize(horizontal: true, vertical: false)
-                .padding(.vertical, 1)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityIdentifier("header-chips")
-            .accessibilityLabel(headerChips.map(\.text).joined(separator: " · "))
-            Button { store.setMuted(!store.muted) } label: {
-                Image(systemName: store.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .frame(width: 30, height: 30)
-            }
-            .buttonStyle(IconChipStyle())
-            Button { store.showSettings = true } label: {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 13, weight: .semibold))
-                    .frame(width: 30, height: 30)
-            }
-            .buttonStyle(IconChipStyle())
+            Spacer(minLength: 8)
+            marketPill
+            feedPill
+            iconButton(store.muted ? "speaker.slash.fill" : "speaker.wave.2.fill", gold: store.muted) { store.setMuted(!store.muted) }
+            iconButton("gearshape", gold: false) { store.showSettings = true }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 6)
-        .foregroundStyle(Theme.text2)
+        .padding(.leading, 16)
+        .padding(.trailing, 12)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("header-chips")
+        .accessibilityLabel("\(marketTitle) · \(feedTitle)")
     }
 
-    private var headerChips: [(text: String, color: Color, pulse: Bool)] {
-        let session = mode
-        let titles = HeaderChips.titles(
-            demo: store.demoMode,
-            market: session.text,
-            phase: store.phase.rawValue,
-            engineOn: store.telemetry?.engine == .on,
-            showBudget: !store.demoMode && MarketCalendar.sessionOf(Date()) == .rth && store.tick?.itm != nil
-        )
-        return titles.map { title in
-            switch title {
-            case "DEMO": return (title, Theme.amber, false)
-            case "ON": return (title, Theme.emerald, false)
-            case "OFF": return (title, Theme.text3, false)
-            case "ITM":
-                return ("ITM", store.tick?.itm?.isNearTarget == true ? Theme.amber : Theme.text2, false)
-            case session.text: return (session.text, session.color, session.pulse)
-            default: return (title, Theme.text2, false)
-            }
+    private var marketTitle: String {
+        if store.tick?.overnight?.on == true || store.cap?.overnight == true { return "Overnight" }
+        switch MarketCalendar.sessionOf(Date()) {
+        case .rth: return "Open"
+        case .pre: return "Pre-market"
+        case .ah: return "After hours"
+        case .closed: return "Closed"
         }
     }
 
-    private var mode: (text: String, color: Color, pulse: Bool) {
-        let session = MarketCalendar.sessionOf(Date())
-        let engineOn = store.tick?.overnight?.on == true || store.cap?.overnight == true
-        if session == .rth && store.demoMode && !engineOn { return ("DEMO", Theme.amber, false) }
-        if session != .rth && engineOn { return ("OVERNIGHT", Theme.amber, false) }
+    private var marketIsOpen: Bool { marketTitle == "Open" }
+
+    private var marketPill: some View {
+        HStack(spacing: 5) {
+            Circle().fill(marketIsOpen ? Theme.emerald : NG2.flipAmber).frame(width: 7, height: 7)
+            Text(marketTitle).font(Theme.sans(12, .semibold)).foregroundStyle(marketIsOpen ? Theme.emerald : NG2.flipAmber).lineLimit(1).fixedSize()
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 28)
+        .background((marketIsOpen ? Theme.emerald : Theme.amber).opacity(0.10), in: Capsule())
+        .overlay(Capsule().stroke((marketIsOpen ? Theme.emerald : Theme.amber).opacity(0.38), lineWidth: 0.5))
+    }
+
+    private var feedTitle: String {
+        if store.demoMode { return "Demo data" }
+        if store.timedOut || store.serverReachable == false { return "Offline" }
+        if store.tick == nil && store.cap == nil { return "Connecting" }
+        let src = store.tick?.spots[store.symbol]?.src ?? ""
+        if src.contains("rh") || src.contains("24") { return "24/5 feed" }
+        return "ITM feed"
+    }
+
+    private var feedAge: String {
         let age = store.telemetry?.captureAgeSeconds ?? store.telemetry?.tickLagSeconds
-        switch session {
-        case .closed: return ("CLOSED", Theme.text2, false)
-        case .pre: return ("PRE-MARKET", Theme.amber, false)
-        case .ah: return ("AFTER HOURS", Theme.amber, false)
-        case .rth:
-            if FeedWatchdog.isStale(ageSeconds: age, session: .rth) {
-                let seconds = age ?? 0
-                return ("STALE \(seconds)s", seconds > 30 ? Theme.crimson : Theme.amber, true)
-            }
-            return ("LIVE \(age ?? 0)s", Theme.emerald, true)
-        }
+        guard let age else { return "" }
+        return "\(age)s"
     }
 
-    private func chip(_ text: String, _ color: Color, pulse: Bool) -> some View {
-        Button { store.showFeeds = true } label: {
-            HStack(spacing: 5) {
-                if pulse {
-                    Circle().fill(color).frame(width: 6, height: 6)
-                }
-                Text(text).font(Theme.mono(11, .semibold)).foregroundStyle(color).lineLimit(1).fixedSize()
+    private var feedPill: some View {
+        let dot = store.demoMode ? Theme.gold : (feedTitle == "Offline" ? Theme.crimson : (feedTitle == "Connecting" ? Theme.text3 : Theme.emerald))
+        return HStack(spacing: 5) {
+            Circle().fill(dot).frame(width: 7, height: 7)
+            Text(feedTitle).font(Theme.sans(12, .semibold)).foregroundStyle(Theme.text2).lineLimit(1).fixedSize()
+            if !feedAge.isEmpty && !store.demoMode {
+                Text(feedAge).font(Theme.mono(12)).foregroundStyle(Theme.text3).fixedSize()
             }
-            .padding(.horizontal, 8)
-            .frame(height: 26)
-            .background(Theme.elevated, in: Capsule())
-            .overlay(Capsule().stroke(color.opacity(0.35), lineWidth: 0.5))
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 28)
+        .background(NG2.l2, in: Capsule())
+        .overlay(Capsule().stroke(NG2.hair2, lineWidth: 0.5))
+        .accessibilityLabel("Feed: \(feedTitle)")
+    }
+
+    private func iconButton(_ name: String, gold: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: name)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(gold ? Theme.goldPale : Theme.text2)
+                .frame(width: 36, height: 36)
+                .background(NG2.l2, in: Circle())
+                .overlay(Circle().stroke(gold ? Theme.gold.opacity(0.7) : NG2.hair2, lineWidth: 0.5))
         }
         .buttonStyle(.plain)
     }
@@ -160,28 +154,29 @@ struct StatusBar: View {
 struct TickerBar: View {
     @Environment(TerminalStore.self) private var store
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 4) {
+        HStack(spacing: 4) {
                 ForEach(store.symbols, id: \.self) { symbol in
                     Button {
                         store.setSymbol(symbol)
                     } label: {
                         Text(symbol)
-                            .font(Theme.sans(13, .semibold))
-                            .foregroundStyle(symbol == store.symbol ? Theme.text1 : Theme.text3)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(symbol == store.symbol ? Theme.card : Color.clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .font(Theme.sans(15, .semibold))
+                            .foregroundStyle(symbol == store.symbol ? NG2.goldInk : Theme.text2)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .background {
+                                if symbol == store.symbol { NG2.brushed }
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                     }
                     .buttonStyle(.plain)
                 }
             }
             .padding(3)
-            .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hair, lineWidth: 0.5))
+            .background(NG2.l1, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(NG2.hair, lineWidth: 0.5))
             .padding(.horizontal, 14)
-            .padding(.bottom, 6)
-        }
+            .padding(.bottom, 8)
     }
 }
 
@@ -195,7 +190,7 @@ struct GlassDock: View {
             dock("list.bullet.indent", "Gamma Map", id: "tab-gamma", active: store.page == .dock(.gamma)) { store.page = .dock(.gamma) }
             dock("bolt.fill", "Signals", id: "tab-signals", active: store.page == .dock(.signals)) { store.page = .dock(.signals) }
             dock("rectangle.and.pencil.and.ellipsis", "Trades", id: "tab-trades", active: store.page == .dock(.trades)) { store.page = .dock(.trades) }
-            dock("square.grid.3x3.fill", "More", id: "tab-more", active: isMore) { showMore = true }
+            dock("square.grid.3x3.fill", "More", id: "tab-more", active: isMore) { store.page = .moreList }
         }
         .padding(.horizontal, 6)
         .frame(height: 62)
@@ -209,7 +204,11 @@ struct GlassDock: View {
         .sheet(isPresented: $showMore) { MoreGrid(dismiss: { showMore = false }) }
     }
 
-    private var isMore: Bool { if case .module = store.page { return true } else { return false } }
+    private var isMore: Bool {
+        if case .module = store.page { return true }
+        if case .moreList = store.page { return true }
+        return false
+    }
 
     private func dock(_ icon: String, _ title: String, id: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -217,10 +216,10 @@ struct GlassDock: View {
                 Image(systemName: icon).font(.system(size: 18, weight: .medium))
                 Text(title).font(Theme.sans(10, .semibold))
             }
-            .foregroundStyle(active ? Theme.text1 : Theme.text3)
+            .foregroundStyle(active ? Theme.goldPale : Theme.text3)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
-            .background(active ? Color.white.opacity(0.07) : Color.clear, in: Capsule())
+            .background(active ? Theme.gold.opacity(0.09) : Color.clear, in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(id)
@@ -278,15 +277,94 @@ struct MoreGrid: View {
     }
 }
 
+struct MoreListView: View {
+    @Environment(TerminalStore.self) private var store
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("More").font(Theme.sans(32, .bold)).foregroundStyle(Theme.text1)
+                    .accessibilityIdentifier("screen-more")
+                Text("Performance, model and research. Everything here is read-only.")
+                    .font(Theme.sans(15)).foregroundStyle(Theme.text2)
+                group("PERFORMANCE", [
+                    (.pnl, "No graded index trades yet"),
+                    (.shadows, shadowLine),
+                    (.uoa, "Scanner off · index prints only")
+                ])
+                group("MODEL", [
+                    (.belief, "Regime odds for \(store.symbol)"),
+                    (.review, "Written after the close"),
+                    (.learning, "Graded ideas for the index book")
+                ])
+                group("RESEARCH", [
+                    (.research, "Sessions on file · live scores at the open"),
+                    (.book, "Rules for the next session"),
+                    (.context, "Zones and the closing map")
+                ])
+            }
+            .padding(16)
+        }
+        .clearsDock()
+    }
+
+    private var shadowLine: String {
+        if let net = store.payload("shadows")?["live_baseline"]?["all"]?["net"]?.doubleValue ?? store.payload("shadows")?["live_baseline"]?["today"]?["net"]?.doubleValue {
+            return "Live exit rule \(Fmt.money(net))"
+        }
+        return "Paper book · nothing is an order"
+    }
+
+    private func group(_ title: String, _ rows: [(MoreModule, String)]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(Theme.sans(11, .bold)).tracking(1.2).foregroundStyle(Theme.goldPale)
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                    Button { store.page = .module(row.0) } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "circle.grid.2x2")
+                                .frame(width: 36, height: 36)
+                                .foregroundStyle(Theme.goldPale)
+                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(NG2.hairGold, lineWidth: 0.5))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(row.0 == .uoa ? "Unusual options" : (row.0 == .book ? "Strategy book" : row.0.title))
+                                    .font(Theme.sans(16, .semibold)).foregroundStyle(Theme.text1)
+                                Text(row.1).font(Theme.sans(13)).foregroundStyle(Theme.text3).lineLimit(1)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(Theme.text3)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("more-\(row.0.rawValue)")
+                    if index < rows.count - 1 { Divider().overlay(NG2.hair) }
+                }
+            }
+            .background(NG2.l1, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(NG2.hair, lineWidth: 0.5))
+        }
+    }
+}
+
 struct FeedStatusCard: View {
     @Environment(TerminalStore.self) private var store
     var body: some View {
         let session = MarketCalendar.sessionOf(Date())
         let closed = session == .ah || session == .closed || session == .pre
         VStack(alignment: .leading, spacing: 4) {
-            if store.demoMode {
-                Text("Sample tape").font(Theme.sans(13, .bold)).foregroundStyle(Theme.amber)
-                Text("Not the live watcher. Sign in from the gear for the SPY, QQQ and IWM book.")
+            if store.timedOut && store.tick == nil && store.cap == nil {
+                Text("Neutro is taking too long").font(Theme.sans(15, .semibold)).foregroundStyle(Theme.text1)
+                Text("No response after 10 seconds. Your connection may be slow, or the server may be busy.")
+                    .font(Theme.sans(13)).foregroundStyle(Theme.text2)
+                Text("Timed out after 10 s").font(Theme.mono(12)).foregroundStyle(Theme.text3)
+                Button("Try again") { Task { await store.forceRefresh() } }
+                    .font(Theme.sans(14, .bold)).foregroundStyle(NG2.goldInk)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(NG2.brushed, in: Capsule())
+            } else if store.demoMode {
+                Text("Demo data").font(Theme.sans(13, .bold)).foregroundStyle(Theme.goldPale)
+                Text("SPY, QQQ and IWM only. Turn it off in Settings.")
                     .font(Theme.sans(12)).foregroundStyle(Theme.text2)
             } else if store.tick == nil && store.cap == nil {
                 Text(store.banner ?? "Loading the live book…")

@@ -9,6 +9,7 @@ struct LiveMapView: View {
         ScrollView {
             VStack(spacing: 10) {
                 FeedStatusCard()
+                sessionBanner
                 if store.displaySpot == nil && store.cap == nil {
                     EmptyFeed(kind: "Live Map")
                 } else {
@@ -24,6 +25,27 @@ struct LiveMapView: View {
         }
         .clearsDock()
         .refreshable { await store.forceRefresh() }
+    }
+
+    private var sessionBanner: some View {
+        let overnight = store.tick?.overnight?.on == true || store.cap?.overnight == true
+        let session = MarketCalendar.sessionOf(Date())
+        let text: String? = {
+            if overnight { return "Overnight · levels are for the next 0DTE. Options are closed; spot is from the 24/5 feed." }
+            if session == .ah { return "After hours · 4:15–8:00 PM ET. Levels are from the close; the next 0DTE map starts at 9:30 AM ET." }
+            if session == .closed { return "Market closed. Showing the last session." }
+            if session == .pre { return "Pre-market. The regular session starts at 9:30 AM ET." }
+            return nil
+        }()
+        return Group {
+            if let text {
+                Text(text).font(Theme.sans(13)).foregroundStyle(NG2.flipAmber)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(Theme.amber.opacity(0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.amber.opacity(0.38), lineWidth: 0.5))
+            }
+        }
     }
 
     private var hero: some View {

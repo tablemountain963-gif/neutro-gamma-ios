@@ -10,7 +10,8 @@ final class WalkScreens: XCTestCase {
         XCTAssertTrue(header.waitForExistence(timeout: 20))
         let chips = header.label.components(separatedBy: " · ")
         XCTAssertEqual(Set(chips).count, chips.count, "Header repeated a pill: \(header.label)")
-        XCTAssertTrue(chips.contains("DEMO"))
+        XCTAssertTrue(header.label.contains("Demo data"))
+        XCTAssertEqual(chips.filter { $0 == "After hours" || $0 == "Overnight" || $0 == "Open" || $0 == "Closed" || $0 == "Pre-market" }.count, 1)
 
         for tab in ["tab-live", "tab-gamma", "tab-signals", "tab-trades"] {
             let button = app.buttons[tab]
@@ -18,7 +19,7 @@ final class WalkScreens: XCTestCase {
             button.tap()
             shot(app, name: tab)
         }
-        XCTAssertTrue(app.staticTexts["Sample tape"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Demo data"].waitForExistence(timeout: 5))
 
         app.buttons["tab-more"].tap()
         XCTAssertTrue(app.buttons["more-shadows"].waitForExistence(timeout: 8))

@@ -215,13 +215,13 @@ struct GammaMapView: View {
         switch item {
         case .spot(let spot):
             ZStack(alignment: .leading) {
-                Rectangle().fill(Theme.sky).frame(height: 1.5).shadow(color: Theme.sky.opacity(0.9), radius: 4)
+                Rectangle().fill(Theme.goldPale).frame(height: 1.5).shadow(color: Theme.gold.opacity(0.55), radius: 6)
                 Text("▶ \(Fmt.px(spot))")
                     .font(Theme.mono(12, .heavy))
-                    .foregroundStyle(.black)
+                    .foregroundStyle(NG2.goldInk)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(Theme.sky, in: Capsule())
+                    .background(NG2.brushed, in: Capsule())
                     .padding(.leading, 6)
             }
             .frame(height: 24)

@@ -55,8 +55,8 @@ struct SignalsView: View {
         let cards = signalCards
         return ScrollView {
             if cards.isEmpty {
-                Text("Nothing published yet.").font(Theme.sans(16, .semibold)).foregroundStyle(Theme.text2)
-                    .frame(maxWidth: .infinity).padding(.top, 80)
+                EmptyDesk(title: "No \(store.symbol) signals in this session", message: "The watcher runs 9:45 AM–3:30 PM ET. New setups appear here. Nothing here is an order.")
+                    .padding(16)
             } else {
                 LazyVStack(spacing: 10) {
                     ForEach(Array(cards.enumerated()), id: \.offset) { _, card in
@@ -94,7 +94,10 @@ struct SignalsView: View {
         if let list = store.payload("playbook")?["live"]?.object?["signals"]?.arrayValue {
             cards.append(contentsOf: list.compactMap(\.object))
         }
-        return cards.filter { IndexBook.contains($0["symbol"]?.stringValue) || $0["symbol"]?.stringValue == nil }
+        return cards.filter { card in
+            let symbol = card["symbol"]?.stringValue
+            return IndexBook.contains(symbol) && symbol?.uppercased() == store.symbol
+        }
     }
 }
 
@@ -103,24 +106,27 @@ struct TradesView: View {
     var body: some View {
         let book = store.decodePayload(TradesOpenPayload.self, key: "trades_open")
         let history = store.decodePayload(TradesClosedPayload.self, key: "trades_closed")
-        let open = (book?.open ?? []).filter { IndexBook.contains($0.symbol) }
-        let closed = (history?.closed ?? []).filter { IndexBook.contains($0.symbol) }
+        let open = (book?.open ?? []).filter { IndexBook.contains($0.symbol) && !($0.option ?? "").contains("/") }
+        let closed = (history?.closed ?? []).filter { IndexBook.contains($0.symbol) && !($0.option ?? "").contains("/") }
+        let showBook = !store.demoMode && !(open.isEmpty && closed.isEmpty)
         return ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 FeedStatusCard()
-                if store.demoMode {
-                    Text("The sample book is from November and includes names outside the index universe. Those names are hidden. Sign in for the live watcher.")
-                        .font(Theme.sans(13)).foregroundStyle(Theme.text2)
+                if !showBook {
+                    EmptyDesk(
+                        title: "No SPY, QQQ or IWM trades yet",
+                        message: "Trades from Neutro's published book show up here with live marks. Other tickers are filtered out."
+                    )
+                } else {
+                    Text("Open").font(Theme.sans(12, .bold)).foregroundStyle(Theme.text3)
+                    if open.isEmpty { Text("No open index trades.").foregroundStyle(Theme.text2) }
+                    ForEach(open) { row in tradeRow(title: "\(row.symbol) \(row.option ?? "")", detail: DeskWords.phrase(row.setup), value: Fmt.money(row.upnlMid), up: (row.upnlMid ?? 0) >= 0) }
+                    Text("Closed").font(Theme.sans(12, .bold)).foregroundStyle(Theme.text3).padding(.top, 8)
+                    ForEach(closed) { row in
+                        tradeRow(title: "\(row.symbol ?? "") \(row.option ?? "")", detail: "\(row.day ?? "") · \(DeskWords.phrase(row.reason))", value: Fmt.money(row.pnlMid), up: (row.pnlMid ?? 0) >= 0)
+                    }
                 }
-                Text("Open").font(Theme.sans(12, .bold)).foregroundStyle(Theme.text3)
-                if open.isEmpty { Text(store.demoMode ? "No open SPY, QQQ or IWM trades in the sample." : "No open index trades.").foregroundStyle(Theme.text2) }
-                ForEach(open) { row in tradeRow(title: "\(row.symbol) \(row.option ?? "")", detail: humanSetup(row.setup), value: Fmt.money(row.upnlMid), up: (row.upnlMid ?? 0) >= 0) }
-                Text("Closed").font(Theme.sans(12, .bold)).foregroundStyle(Theme.text3).padding(.top, 8)
-                if closed.isEmpty { Text("No closed index trades.").foregroundStyle(Theme.text2) }
-                ForEach(closed) { row in
-                    tradeRow(title: "\(row.symbol ?? "") \(row.option ?? "")", detail: "\(row.day ?? "") · \(humanSetup(row.reason))", value: Fmt.money(row.pnlMid), up: (row.pnlMid ?? 0) >= 0)
-                }
-                Text("Read only. Marks come from the published book, not a new order. Only SPY, QQQ and IWM.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
+                Text("Read-only. Marks come from Neutro's published book; nothing here places an order.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
             }
             .padding(14)
             .accessibilityIdentifier("screen-trades")
@@ -163,6 +169,8 @@ struct ModuleView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                Button("More") { store.page = .moreList }
+                    .font(Theme.sans(15, .semibold)).foregroundStyle(Theme.goldPale)
                 FeedStatusCard()
                 Text(module.title).font(Theme.sans(28, .bold)).foregroundStyle(Theme.text1)
                     .accessibilityIdentifier("screen-\(module.rawValue)")
@@ -328,13 +336,21 @@ struct ModuleView: View {
     }
 
     private var pnl: some View {
-        let closed = (store.decodePayload(TradesClosedPayload.self, key: "trades_closed")?.closed ?? []).filter { IndexBook.contains($0.symbol) }
+        let closed = (store.decodePayload(TradesClosedPayload.self, key: "trades_closed")?.closed ?? []).filter {
+            IndexBook.contains($0.symbol) && !($0.option ?? "").contains("/") && !store.demoMode
+        }
         let ordered = closed.sorted { ($0.day ?? "") < ($1.day ?? "") }
         let points = ordered.enumerated().map { index, row in PnLPoint(index: index, cum: ordered.prefix(index + 1).reduce(0) { $0 + ($1.pnlMid ?? 0) }) }
         let total = ordered.reduce(0) { $0 + ($1.pnlMid ?? 0) }
         return VStack(alignment: .leading, spacing: 8) {
-            Text(Fmt.money(total)).font(Theme.mono(28, .semibold)).foregroundStyle(total >= 0 ? Theme.teal : Theme.coral)
-            Text("Index book only. One contract, no partials.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
+            if closed.isEmpty {
+                Text("No graded SPY, QQQ or IWM trades yet").font(Theme.sans(16, .semibold)).foregroundStyle(Theme.text1)
+                Text("Stats are computed in the app from closed index trades, one contract each. Modelled multi-leg briefs stay out.").font(Theme.sans(13)).foregroundStyle(Theme.text2)
+            }
+            if !closed.isEmpty {
+                Text(Fmt.money(total)).font(Theme.mono(28, .semibold)).foregroundStyle(total >= 0 ? Theme.teal : Theme.coral)
+            }
+            Text("One contract per trade, held to its exit.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
             if points.count > 1 {
                 Chart(points) { point in
                     LineMark(x: .value("n", point.index), y: .value("pnl", point.cum))

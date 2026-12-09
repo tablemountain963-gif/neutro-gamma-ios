@@ -6,6 +6,25 @@ extension Color {
     }
 }
 
+enum NG2 {
+    static let canvas = Color(hex: 0x050507), l1 = Color(hex: 0x0B0C10), l2 = Color(hex: 0x111218), l3 = Color(hex: 0x17181F)
+    static let hair = Color.white.opacity(0.07), hair2 = Color.white.opacity(0.12)
+    static let hairGold = Color(hex: 0xE9CF7A, opacity: 0.22)
+    static let t1 = Color(hex: 0xF5F1E8), t2 = Color(hex: 0xC9C3B5), t3 = Color(hex: 0x8E8A80), t4 = Color(hex: 0x6E6A62)
+    static let gold = Color(hex: 0xD4AF37), goldPale = Color(hex: 0xE9CF7A), goldDeep = Color(hex: 0xA88424), goldInk = Color(hex: 0x1A1408)
+    static let brushed = LinearGradient(stops: [
+        .init(color: Color(hex: 0xF0DC9A), location: 0),
+        .init(color: Color(hex: 0xE9CF7A), location: 0.18),
+        .init(color: Color(hex: 0xD4AF37), location: 0.52),
+        .init(color: Color(hex: 0xA88424), location: 1)
+    ], startPoint: .top, endPoint: .bottom)
+    static let gPos = Color(hex: 0x2DD4BF), gPosBar = Color(hex: 0x0EA5E9)
+    static let gNeg = Color(hex: 0xF43F5E), gNegText = Color(hex: 0xFB7185)
+    static let posNum = Color(hex: 0x9FE7DD), negNum = Color(hex: 0xF3B4BF)
+    static let callWall = Color(hex: 0x38BDF8), flipAmber = Color(hex: 0xFBBF24)
+    static let amber = Color(hex: 0xF59E0B), live = Color(hex: 0x10B981)
+}
+
 enum NG {
     static let canvas = Color(hex: 0x000000), s1 = Color(hex: 0x0E1014), s2 = Color(hex: 0x15181E)
     static let hair = Color(hex: 0x262A34), hair2 = Color(hex: 0x3A4152)
@@ -42,21 +61,23 @@ extension Color {
 }
 
 enum Theme {
-    static let canvas = Color.neutroCanvas
-    static let elevated = Color.neutroElevated
-    static let card = Color.neutroCard
-    static let hair = Color.neutroHair
-    static let teal = Color.neutroTeal
-    static let sky = Color.neutroSky
-    static let crimson = Color.neutroCrimson
-    static let coral = Color.neutroCoral
-    static let amber = Color.neutroAmber
-    static let emerald = Color.neutroEmerald
-    static let flip = Color.neutroFlip
-    static let fresh = Color.neutroFresh
-    static let text1 = Color.neutroText1
-    static let text2 = Color.neutroText2
-    static let text3 = Color.neutroText3
+    static let canvas = NG2.canvas
+    static let elevated = NG2.l1
+    static let card = NG2.l2
+    static let hair = NG2.hair
+    static let teal = NG2.gPos
+    static let sky = NG2.gPosBar
+    static let crimson = NG2.gNeg
+    static let coral = NG2.gNegText
+    static let amber = NG2.amber
+    static let emerald = NG2.live
+    static let flip = NG2.flipAmber
+    static let fresh = NG2.callWall
+    static let text1 = NG2.t1
+    static let text2 = NG2.t2
+    static let text3 = NG2.t3
+    static let gold = NG2.gold
+    static let goldPale = NG2.goldPale
 
     static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         .system(size: size, weight: weight, design: .monospaced).monospacedDigit()

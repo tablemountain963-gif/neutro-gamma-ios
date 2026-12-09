@@ -49,10 +49,17 @@ enum MoreModule: String, CaseIterable, Identifiable {
 
 enum AppPage: Equatable {
     case dock(DockTab)
+    case moreList
     case module(MoreModule)
 
     var isLiveChannel: Bool { if case .dock(let t) = self { return t.isLiveChannel } else { return false } }
     var isGamma: Bool { if case .dock(.gamma) = self { return true } else { return false } }
+    var showsSymbolPicker: Bool {
+        switch self {
+        case .dock, .module(.belief), .module(.context): return true
+        default: return false
+        }
+    }
 }
 
 struct ReplayFrame: Identifiable, Equatable {
@@ -84,7 +91,7 @@ final class TerminalStore {
     var symbols: [String] = ["SPY", "QQQ", "IWM"]
     var demoMode: Bool = true
     var demoTape: DemoTape = .spec
-    var barScale: BarScale = .linear
+    var barScale: BarScale = .sqrt
     var distanceMode = false
     var keyLevelsOnly = false
     var muted = false
@@ -113,6 +120,8 @@ final class TerminalStore {
     var dashboardPrior: Double?
     var footnote: String = ""
     var banner: String?
+    var timedOut = false
+    private var connectStarted: Date?
     var phase: SessionPhase = .closed
     var inspectedStrike: Double?
     var rrStrike: Double?
@@ -153,7 +162,7 @@ final class TerminalStore {
             demoMode = defaults.bool(forKey: "demoMode")
         }
         if let raw = defaults.string(forKey: "demoTape"), let tape = DemoTape(rawValue: raw) { demoTape = tape }
-        if let raw = defaults.string(forKey: "ng.barScale"), let scale = BarScale(rawValue: raw) { barScale = scale }
+        barScale = .sqrt
         symbols = IndexBook.symbols
         if let saved = defaults.string(forKey: "symbol"), IndexBook.contains(saved) { symbol = saved }
         if ProcessInfo.processInfo.arguments.contains("-uitest") {
@@ -265,10 +274,20 @@ final class TerminalStore {
         while !Task.isCancelled {
             if !foreground { return }
             if demoMode {
+                timedOut = false
+                connectStarted = nil
                 loadDemo()
                 return
             }
+            if tick == nil, connectStarted == nil { connectStarted = Date() }
             await refresh(force: false)
+            if tick != nil || cap != nil {
+                timedOut = false
+                connectStarted = nil
+            } else if let connectStarted, Date().timeIntervalSince(connectStarted) >= 10 {
+                timedOut = true
+                banner = "Neutro is taking too long"
+            }
             let plan = currentPlan()
             let wait = failures > 0 ? MarketScheduler.backoff(base: plan.tick, failures: failures) : plan.tick
             try? await Task.sleep(nanoseconds: UInt64(max(wait, 0.5) * 1_000_000_000))
@@ -276,6 +295,8 @@ final class TerminalStore {
     }
 
     func forceRefresh() async {
+        timedOut = false
+        connectStarted = demoMode ? nil : Date()
         if demoMode {
             loadedStoreKeys.removeAll()
             storeJSON.removeAll()
@@ -538,6 +559,8 @@ final class TerminalStore {
             keys = ["playbook", "signals", "meta"]
         case .dock(.trades):
             keys = ["meta", "trades_open", "trades_closed"]
+        case .moreList:
+            keys = ["shadows", "uoa", "trades_closed", "belief", "hypotheses", "journal", "research", "strategy_book"]
         case .module(let module):
             keys = module.keys.map { $0 == "state/SPY" ? "state/\(symbol)" : $0 }
         }
