@@ -19,9 +19,9 @@ struct RootView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            GlassDock()
         }
         .background(Theme.canvas)
-        .safeAreaInset(edge: .bottom, spacing: 6) { GlassDock() }
         .safeAreaInset(edge: .top, spacing: 0) {
             if let banner = store.banner, !banner.isEmpty {
                 Text(banner)

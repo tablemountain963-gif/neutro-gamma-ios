@@ -39,7 +39,7 @@ struct GammaMapView: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.trailing, 16)
-                .padding(.bottom, store.replay.count > 1 ? 168 : 116)
+                .padding(.bottom, store.replay.count > 1 ? 64 : 16)
             }
         }
     }

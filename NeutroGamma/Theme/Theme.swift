@@ -79,6 +79,6 @@ extension View {
     func card(_ radius: CGFloat = 20) -> some View { modifier(CardSurface(radius: radius)) }
     /// Keeps the last row above the floating dock.
     func clearsDock() -> some View {
-        contentMargins(.bottom, 120, for: .scrollContent)
+        contentMargins(.bottom, 16, for: .scrollContent)
     }
 }
