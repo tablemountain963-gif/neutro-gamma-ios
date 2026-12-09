@@ -7,6 +7,7 @@ struct GammaMapView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            FeedStatusCard().padding(.horizontal, 12).padding(.top, 8)
             header
             columnHeader
             if store.ladder?.availability == .overnightMissingMap {

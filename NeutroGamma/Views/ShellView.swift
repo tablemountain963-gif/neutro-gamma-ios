@@ -22,6 +22,18 @@ struct RootView: View {
         }
         .background(Theme.canvas)
         .safeAreaInset(edge: .bottom, spacing: 6) { GlassDock() }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let banner = store.banner, !banner.isEmpty {
+                Text(banner)
+                    .font(Theme.sans(12, .semibold))
+                    .foregroundStyle(Theme.text1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Theme.card)
+                    .accessibilityIdentifier("banner")
+            }
+        }
         .task(id: store.pollToken) { await store.pollLoop() }
         .onChange(of: scenePhase) { _, phase in
             store.foreground = phase == .active
@@ -51,21 +63,24 @@ struct StatusBar: View {
     @Environment(TerminalStore.self) private var store
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             Text("NEUTRO")
                 .font(Theme.sans(12, .bold))
                 .tracking(1.2)
                 .foregroundStyle(Theme.text1)
+                .fixedSize()
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    chip(mode.text, mode.color, pulse: mode.pulse)
-                    chip(store.phase.rawValue, Theme.text2, pulse: false)
-                    chip(store.telemetry?.engine.rawValue ?? "OFF", store.telemetry?.engine == .on ? Theme.emerald : Theme.text3, pulse: false)
-                    if let itm = store.tick?.itm {
-                        chip(itm.label, itm.isNearTarget ? Theme.amber : Theme.text2, pulse: false)
+                    ForEach(Array(headerChips.enumerated()), id: \.offset) { _, item in
+                        chip(item.text, item.color, pulse: item.pulse)
                     }
                 }
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.vertical, 1)
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityIdentifier("header-chips")
+            .accessibilityLabel(headerChips.map(\.text).joined(separator: " · "))
             Button { store.setMuted(!store.muted) } label: {
                 Image(systemName: store.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                     .font(.system(size: 13, weight: .semibold))
@@ -82,6 +97,28 @@ struct StatusBar: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 6)
         .foregroundStyle(Theme.text2)
+    }
+
+    private var headerChips: [(text: String, color: Color, pulse: Bool)] {
+        let session = mode
+        let titles = HeaderChips.titles(
+            demo: store.demoMode,
+            market: session.text,
+            phase: store.phase.rawValue,
+            engineOn: store.telemetry?.engine == .on,
+            showBudget: !store.demoMode && MarketCalendar.sessionOf(Date()) == .rth && store.tick?.itm != nil
+        )
+        return titles.map { title in
+            switch title {
+            case "DEMO": return (title, Theme.amber, false)
+            case "ON": return (title, Theme.emerald, false)
+            case "OFF": return (title, Theme.text3, false)
+            case "ITM":
+                return ("ITM", store.tick?.itm?.isNearTarget == true ? Theme.amber : Theme.text2, false)
+            case session.text: return (session.text, session.color, session.pulse)
+            default: return (title, Theme.text2, false)
+            }
+        }
     }
 
     private var mode: (text: String, color: Color, pulse: Bool) {
@@ -109,7 +146,7 @@ struct StatusBar: View {
                 if pulse {
                     Circle().fill(color).frame(width: 6, height: 6)
                 }
-                Text(text).font(Theme.mono(11, .semibold)).foregroundStyle(color).lineLimit(1)
+                Text(text).font(Theme.mono(11, .semibold)).foregroundStyle(color).lineLimit(1).fixedSize()
             }
             .padding(.horizontal, 8)
             .frame(height: 26)
@@ -154,11 +191,11 @@ struct GlassDock: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            dock("chart.xyaxis.line", "Live Map", active: store.page == .dock(.live)) { store.page = .dock(.live) }
-            dock("list.bullet.indent", "Gamma Map", active: store.page == .dock(.gamma)) { store.page = .dock(.gamma) }
-            dock("bolt.fill", "Signals", active: store.page == .dock(.signals)) { store.page = .dock(.signals) }
-            dock("rectangle.and.pencil.and.ellipsis", "Trades", active: store.page == .dock(.trades)) { store.page = .dock(.trades) }
-            dock("square.grid.3x3.fill", "More", active: isMore) { showMore = true }
+            dock("chart.xyaxis.line", "Live Map", id: "tab-live", active: store.page == .dock(.live)) { store.page = .dock(.live) }
+            dock("list.bullet.indent", "Gamma Map", id: "tab-gamma", active: store.page == .dock(.gamma)) { store.page = .dock(.gamma) }
+            dock("bolt.fill", "Signals", id: "tab-signals", active: store.page == .dock(.signals)) { store.page = .dock(.signals) }
+            dock("rectangle.and.pencil.and.ellipsis", "Trades", id: "tab-trades", active: store.page == .dock(.trades)) { store.page = .dock(.trades) }
+            dock("square.grid.3x3.fill", "More", id: "tab-more", active: isMore) { showMore = true }
         }
         .padding(.horizontal, 6)
         .frame(height: 62)
@@ -174,7 +211,7 @@ struct GlassDock: View {
 
     private var isMore: Bool { if case .module = store.page { return true } else { return false } }
 
-    private func dock(_ icon: String, _ title: String, active: Bool, action: @escaping () -> Void) -> some View {
+    private func dock(_ icon: String, _ title: String, id: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: icon).font(.system(size: 18, weight: .medium))
@@ -186,6 +223,7 @@ struct GlassDock: View {
             .background(active ? Color.white.opacity(0.07) : Color.clear, in: Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
     }
 }
 
@@ -212,6 +250,7 @@ struct MoreGrid: View {
                         .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.hair, lineWidth: 0.5))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("more-\(module.rawValue)")
                 }
             }
             .padding(18)
@@ -220,7 +259,7 @@ struct MoreGrid: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .preferredColorScheme(.dark)
     }
 
@@ -236,6 +275,55 @@ struct MoreGrid: View {
         case .book: return "text.book.closed"
         case .context: return "square.grid.2x2"
         }
+    }
+}
+
+struct FeedStatusCard: View {
+    @Environment(TerminalStore.self) private var store
+    var body: some View {
+        let session = MarketCalendar.sessionOf(Date())
+        let closed = session == .ah || session == .closed || session == .pre
+        VStack(alignment: .leading, spacing: 4) {
+            if store.demoMode {
+                Text("Sample tape").font(Theme.sans(13, .bold)).foregroundStyle(Theme.amber)
+                Text("Not the live watcher. Sign in from the gear for the SPY, QQQ and IWM book.")
+                    .font(Theme.sans(12)).foregroundStyle(Theme.text2)
+            } else if store.tick == nil && store.cap == nil {
+                Text(store.banner ?? "Loading the live book…")
+                    .font(Theme.sans(13, .semibold))
+                    .foregroundStyle(store.banner == nil ? Theme.text2 : Theme.coral)
+                Button("Retry") { Task { await store.forceRefresh() } }
+                    .font(Theme.sans(13, .bold))
+                    .foregroundStyle(Theme.sky)
+            } else if closed {
+                Text(session == .pre ? "Pre-market" : (session == .ah ? "After hours" : "Market closed"))
+                    .font(Theme.sans(13, .bold)).foregroundStyle(Theme.amber)
+                Text("Last published session. Levels are not a live print.")
+                    .font(Theme.sans(12)).foregroundStyle(Theme.text2)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.hair, lineWidth: 0.5))
+    }
+}
+
+struct EmptyFeed: View {
+    @Environment(TerminalStore.self) private var store
+    var kind: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(store.demoMode ? "Sample \(kind) has no capture for \(store.symbol)." : "\(kind) has no capture yet.")
+                .font(Theme.sans(16, .semibold)).foregroundStyle(Theme.text1)
+            Text(store.banner ?? "Pull to refresh, or sign in if this phone has no session.")
+                .font(Theme.sans(13)).foregroundStyle(Theme.text2)
+            Button("Retry") { Task { await store.forceRefresh() } }
+                .font(Theme.sans(14, .bold)).foregroundStyle(Theme.sky)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 

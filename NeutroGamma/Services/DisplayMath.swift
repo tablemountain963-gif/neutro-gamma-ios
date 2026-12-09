@@ -191,6 +191,27 @@ enum SessionPhase: String, Equatable {
     }
 }
 
+enum IndexBook {
+    static let symbols = ["SPY", "QQQ", "IWM"]
+    static func contains(_ symbol: String?) -> Bool {
+        guard let symbol else { return false }
+        return symbols.contains(symbol.uppercased())
+    }
+}
+
+/// Header chips. The session name is shown once. DEMO is always its own chip.
+enum HeaderChips {
+    static func titles(demo: Bool, market: String, phase: String, engineOn: Bool, showBudget: Bool) -> [String] {
+        var chips: [String] = []
+        if demo { chips.append("DEMO") }
+        if market != "DEMO", chips.last != market { chips.append(market) }
+        if phase != market, phase != "DEMO", chips.last != phase { chips.append(phase) }
+        chips.append(engineOn ? "ON" : "OFF")
+        if showBudget { chips.append("ITM") }
+        return chips
+    }
+}
+
 enum ExpectedMove {
     /// 3:59 PM ET 722C mid + 722P mid. Example only. Not a live quote.
     static let exampleStraddle = 7.90

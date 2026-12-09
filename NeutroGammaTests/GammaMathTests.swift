@@ -121,6 +121,14 @@ final class GammaMathTests: XCTestCase {
         XCTAssertFalse(ExpectedMove.isValid(nil))
     }
 
+    func testHeaderDoesNotRepeatTheSession() {
+        let afterHours = HeaderChips.titles(demo: true, market: "AFTER HOURS", phase: "AFTER HOURS", engineOn: false, showBudget: false)
+        XCTAssertEqual(afterHours, ["DEMO", "AFTER HOURS", "OFF"])
+        XCTAssertEqual(afterHours.filter { $0 == "AFTER HOURS" }.count, 1)
+        XCTAssertFalse(IndexBook.contains("NVDA"))
+        XCTAssertTrue(IndexBook.contains("QQQ"))
+    }
+
     func testGmapOmitsOptionalFields() throws {
         let json = Data(#"{"symbol":"SPY","spot":722.45}"#.utf8)
         let gmap = try JSONDecoder().decode(GmapResponse.self, from: json)

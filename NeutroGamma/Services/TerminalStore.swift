@@ -154,8 +154,12 @@ final class TerminalStore {
         }
         if let raw = defaults.string(forKey: "demoTape"), let tape = DemoTape(rawValue: raw) { demoTape = tape }
         if let raw = defaults.string(forKey: "ng.barScale"), let scale = BarScale(rawValue: raw) { barScale = scale }
-        if let saved = defaults.stringArray(forKey: "symbols"), !saved.isEmpty { symbols = saved }
-        symbol = defaults.string(forKey: "symbol") ?? "SPY"
+        symbols = IndexBook.symbols
+        if let saved = defaults.string(forKey: "symbol"), IndexBook.contains(saved) { symbol = saved }
+        if ProcessInfo.processInfo.arguments.contains("-uitest") {
+            demoMode = true
+            showLogin = false
+        }
         muted = defaults.bool(forKey: "muted")
         haptics = defaults.object(forKey: "haptics") as? Bool ?? true
         distanceMode = defaults.bool(forKey: "distanceMode")
@@ -187,11 +191,7 @@ final class TerminalStore {
 
     func setSymbol(_ next: String) {
         let cleaned = next.uppercased()
-        guard cleaned.range(of: "^[A-Z]{1,6}$", options: .regularExpression) != nil else { return }
-        if !symbols.contains(cleaned) {
-            symbols.append(cleaned)
-            UserDefaults.standard.set(symbols, forKey: "symbols")
-        }
+        guard IndexBook.contains(cleaned) else { return }
         symbol = cleaned
         UserDefaults.standard.set(cleaned, forKey: "symbol")
         haveCap = 0

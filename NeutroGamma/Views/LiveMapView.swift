@@ -8,6 +8,10 @@ struct LiveMapView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 10) {
+                FeedStatusCard()
+                if store.displaySpot == nil && store.cap == nil {
+                    EmptyFeed(kind: "Live Map")
+                } else {
                 hero
                 bento
                 levels
@@ -16,8 +20,10 @@ struct LiveMapView: View {
                     Text(store.footnote).font(Theme.sans(12)).foregroundStyle(Theme.text3)
                 }
                 Text(GEXUnits.caption).font(Theme.sans(11)).foregroundStyle(Theme.text3)
+                }
             }
             .padding(14)
+            .accessibilityIdentifier("screen-live")
             .padding(.bottom, 12)
         }
         .refreshable { await store.forceRefresh() }
@@ -221,7 +227,7 @@ struct LiveMapView: View {
             if store.positions.isFlat {
                 Text("flat").font(Theme.mono(14)).foregroundStyle(Theme.text2)
             } else {
-                ForEach(store.positions.rows) { row in
+                ForEach(store.positions.rows.filter { IndexBook.contains($0.symbol) }) { row in
                     HStack {
                         VStack(alignment: .leading) {
                             Text("\(row.symbol) \(row.option ?? "")").font(Theme.mono(13, .semibold)).foregroundStyle(Theme.text1)

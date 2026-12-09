@@ -64,30 +64,51 @@ struct SignalsView: View {
         if let list = store.payload("playbook")?["live"]?.object?["signals"]?.arrayValue {
             cards.append(contentsOf: list.compactMap(\.object))
         }
-        return cards
+        return cards.filter { IndexBook.contains($0["symbol"]?.stringValue) || $0["symbol"]?.stringValue == nil }
     }
 }
 
 struct TradesView: View {
     @Environment(TerminalStore.self) private var store
     var body: some View {
-        let open = store.decodePayload(TradesOpenPayload.self, key: "trades_open")?.open ?? []
-        let closed = store.decodePayload(TradesClosedPayload.self, key: "trades_closed")?.closed ?? []
+        let book = store.decodePayload(TradesOpenPayload.self, key: "trades_open")
+        let history = store.decodePayload(TradesClosedPayload.self, key: "trades_closed")
+        let open = (book?.open ?? []).filter { IndexBook.contains($0.symbol) }
+        let closed = (history?.closed ?? []).filter { IndexBook.contains($0.symbol) }
         return ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Open").font(Theme.sans(12, .bold)).foregroundStyle(Theme.text3)
-                if open.isEmpty { Text("No open trades.").foregroundStyle(Theme.text2) }
-                ForEach(open) { row in tradeRow(title: "\(row.symbol) \(row.option ?? "")", detail: row.setup ?? "", value: Fmt.money(row.upnlMid), up: (row.upnlMid ?? 0) >= 0) }
-                Text("Closed").font(Theme.sans(12, .bold)).foregroundStyle(Theme.text3).padding(.top, 8)
-                if closed.isEmpty { Text("No closed trades.").foregroundStyle(Theme.text2) }
-                ForEach(closed) { row in
-                    tradeRow(title: "\(row.symbol ?? "") \(row.option ?? "")", detail: "\(row.day ?? "") · \(row.reason ?? "")", value: Fmt.money(row.pnlMid), up: (row.pnlMid ?? 0) >= 0)
+                FeedStatusCard()
+                if store.demoMode {
+                    Text("The sample book is from November and includes names outside the index universe. Those names are hidden. Sign in for the live watcher.")
+                        .font(Theme.sans(13)).foregroundStyle(Theme.text2)
                 }
-                Text("Read only. Marks come from the published book, not a new order.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
+                Text("Open").font(Theme.sans(12, .bold)).foregroundStyle(Theme.text3)
+                if open.isEmpty { Text(store.demoMode ? "No open SPY, QQQ or IWM trades in the sample." : "No open index trades.").foregroundStyle(Theme.text2) }
+                ForEach(open) { row in tradeRow(title: "\(row.symbol) \(row.option ?? "")", detail: humanSetup(row.setup), value: Fmt.money(row.upnlMid), up: (row.upnlMid ?? 0) >= 0) }
+                Text("Closed").font(Theme.sans(12, .bold)).foregroundStyle(Theme.text3).padding(.top, 8)
+                if closed.isEmpty { Text("No closed index trades.").foregroundStyle(Theme.text2) }
+                ForEach(closed) { row in
+                    tradeRow(title: "\(row.symbol ?? "") \(row.option ?? "")", detail: "\(row.day ?? "") · \(humanSetup(row.reason))", value: Fmt.money(row.pnlMid), up: (row.pnlMid ?? 0) >= 0)
+                }
+                Text("Read only. Marks come from the published book, not a new order. Only SPY, QQQ and IWM.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
             }
             .padding(14)
+            .accessibilityIdentifier("screen-trades")
         }
         .refreshable { await store.forceRefresh() }
+    }
+
+    private func humanSetup(_ raw: String?) -> String {
+        switch raw {
+        case "neg_slide": return "Negative slide"
+        case "king_node": return "King node"
+        case "premarket_brief": return "Premarket brief"
+        case "stop": return "Stopped"
+        case "target": return "Target"
+        case nil, "": return ""
+        default:
+            return raw!.replacingOccurrences(of: "_", with: " ").capitalized
+        }
     }
 
     private func tradeRow(title: String, detail: String, value: String, up: Bool) -> some View {
@@ -111,25 +132,122 @@ struct ModuleView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                FeedStatusCard()
                 Text(module.title).font(Theme.sans(28, .bold)).foregroundStyle(Theme.text1)
-                if module == .pnl { pnl }
-                if module == .learning, let markdown = learningMarkdown {
-                    Text(markdownText(markdown)).font(Theme.sans(14)).foregroundStyle(Theme.text1)
-                }
-                ForEach(module.keys, id: \.self) { key in
-                    if let value = store.payload(key) {
-                        JSONBlock(title: key, value: value)
-                    } else {
-                        Text("Nothing published yet for \(key).").font(Theme.sans(14)).foregroundStyle(Theme.text2)
-                    }
-                }
+                    .accessibilityIdentifier("screen-\(module.rawValue)")
+                moduleBody
                 if module == .shadows {
-                    Text("Strategy changes stay on the desk. This app does not call the swap route.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
+                    Text("Strategy changes stay on the desk. This app does not send orders.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
                 }
             }
             .padding(16)
         }
         .refreshable { await store.forceRefresh() }
+    }
+
+    @ViewBuilder private var moduleBody: some View {
+        switch module {
+        case .shadows: shadowsCard
+        case .uoa: noteCard(store.payload("uoa"), title: "Unusual options", empty: "No unusual-options print for this session.")
+        case .pnl: pnl
+        case .learning: learningCard
+        case .research: noteCard(store.payload("research"), title: "Research", empty: "No research bundle for this session.")
+        case .belief: beliefCard
+        case .review: reviewCard
+        case .book: noteCard(store.payload("strategy_book"), title: "Strategy book", empty: "No strategy book yet. It is built after the close.")
+        case .context: contextCard
+        }
+    }
+
+    private var shadowsCard: some View {
+        let root = store.payload("shadows")
+        let today = root?["live_baseline"]?["today"]
+        let note = root?["note"]?.stringValue
+        return VStack(alignment: .leading, spacing: 8) {
+            if let note { Text(note).font(Theme.sans(14)).foregroundStyle(Theme.text2) }
+            if let net = today?["net"]?.doubleValue {
+                Text(Fmt.money(net)).font(Theme.mono(28, .semibold)).foregroundStyle(net >= 0 ? Theme.teal : Theme.coral)
+                Text("Paper net today. Nothing here is an order.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
+            } else {
+                Text("No paper book published yet.").font(Theme.sans(14)).foregroundStyle(Theme.text2)
+            }
+            if let wins = today?["wins"]?.doubleValue, let n = today?["n"]?.doubleValue, n > 0 {
+                Text("\(Int(wins)) of \(Int(n)) green").font(Theme.mono(13)).foregroundStyle(Theme.text1)
+            }
+        }
+        .padding(14).card()
+    }
+
+    private var contextCard: some View {
+        let zones = store.payload("ctx")?["zones"]
+        return VStack(alignment: .leading, spacing: 10) {
+            if zones == nil {
+                Text("No mapped levels yet.").font(Theme.sans(14)).foregroundStyle(Theme.text2)
+            }
+            ForEach(IndexBook.symbols, id: \.self) { symbol in
+                if let zone = zones?[symbol] {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(symbol).font(Theme.sans(16, .bold)).foregroundStyle(Theme.text1)
+                        Text(zone["contract"]?.stringValue ?? "Futures map")
+                            .font(Theme.sans(13)).foregroundStyle(Theme.text2)
+                        if let session = zone["session"]?.stringValue {
+                            Text("Session \(session)").font(Theme.mono(12)).foregroundStyle(Theme.text3)
+                        }
+                        if let ref = zone["ref"]?.doubleValue {
+                            Text("Reference \(Fmt.px(ref))").font(Theme.mono(13)).foregroundStyle(Theme.text1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12).card(14)
+                }
+            }
+        }
+    }
+
+    private var beliefCard: some View {
+        let status = store.payload("t226_status")?["tradier"]?.stringValue
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Belief, landing zones and defense run with the live session.").font(Theme.sans(14)).foregroundStyle(Theme.text2)
+            if let status { Text("Quote feed \(status)").font(Theme.mono(13)).foregroundStyle(Theme.text1) }
+        }
+        .padding(14).card()
+    }
+
+    private var reviewCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Nightly review").font(Theme.sans(14, .semibold)).foregroundStyle(Theme.text1)
+            Text("The self-review and game plan are written after the close. Nothing is shown as a raw field list.").font(Theme.sans(13)).foregroundStyle(Theme.text2)
+        }
+        .padding(14).card()
+    }
+
+    private var learningCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let markdown = learningMarkdown {
+                Text(markdownText(markdown)).font(Theme.sans(14)).foregroundStyle(Theme.text1)
+            } else {
+                Text("No learning note is published.").font(Theme.sans(14)).foregroundStyle(Theme.text2)
+            }
+        }
+    }
+
+    private func noteCard(_ root: JSONValue?, title: String, empty: String) -> some View {
+        let note = root?["note"]?.stringValue
+        let disabled = root?["disabled"]?.bool == true || root?["available"]?.bool == false
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(Theme.sans(13, .bold)).foregroundStyle(Theme.text3)
+            if disabled {
+                Text("This desk feed is switched off.").font(Theme.sans(14)).foregroundStyle(Theme.text2)
+            } else if let note {
+                Text(note).font(Theme.sans(14)).foregroundStyle(Theme.text1)
+            } else if root == nil {
+                Text(empty).font(Theme.sans(14)).foregroundStyle(Theme.text2)
+            } else {
+                Text(empty).font(Theme.sans(14)).foregroundStyle(Theme.text2)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14).card()
     }
 
     private var learningMarkdown: String? {
@@ -154,13 +272,13 @@ struct ModuleView: View {
     }
 
     private var pnl: some View {
-        let closed = store.decodePayload(TradesClosedPayload.self, key: "trades_closed")?.closed ?? []
+        let closed = (store.decodePayload(TradesClosedPayload.self, key: "trades_closed")?.closed ?? []).filter { IndexBook.contains($0.symbol) }
         let ordered = closed.sorted { ($0.day ?? "") < ($1.day ?? "") }
         let points = ordered.enumerated().map { index, row in PnLPoint(index: index, cum: ordered.prefix(index + 1).reduce(0) { $0 + ($1.pnlMid ?? 0) }) }
         let total = ordered.reduce(0) { $0 + ($1.pnlMid ?? 0) }
         return VStack(alignment: .leading, spacing: 8) {
             Text(Fmt.money(total)).font(Theme.mono(28, .semibold)).foregroundStyle(total >= 0 ? Theme.teal : Theme.coral)
-            Text("Sum of published pnl_mid. One contract, no partials.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
+            Text("Index book only. One contract, no partials.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
             if points.count > 1 {
                 Chart(points) { point in
                     LineMark(x: .value("n", point.index), y: .value("pnl", point.cum))
@@ -181,52 +299,3 @@ private struct PnLPoint: Identifiable {
     var cum: Double
 }
 
-struct JSONBlock: View {
-    var title: String
-    var value: JSONValue
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title.uppercased()).font(Theme.sans(11, .bold)).foregroundStyle(Theme.text3)
-            JSONTree(value: value, depth: 0)
-        }
-        .padding(12)
-        .card(14)
-    }
-}
-
-struct JSONTree: View {
-    var value: JSONValue
-    var depth: Int
-    var body: some View {
-        switch value {
-        case .array(let items):
-            VStack(alignment: .leading, spacing: 6) {
-                if items.isEmpty { Text("Empty").foregroundStyle(Theme.text3) }
-                ForEach(Array(items.prefix(12).enumerated()), id: \.offset) { _, item in
-                    JSONTree(value: item, depth: depth + 1)
-                        .padding(8)
-                        .background(Theme.card.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
-                }
-                if items.count > 12 { Text("\(items.count - 12) more").font(Theme.sans(12)).foregroundStyle(Theme.text3) }
-            }
-        case .object(let fields):
-            if depth >= 3 {
-                Text(value.display(depth)).font(Theme.sans(13)).foregroundStyle(Theme.text2)
-            } else {
-                let keys = fields.keys.sorted().prefix(16)
-                ForEach(Array(keys), id: \.self) { key in
-                    HStack(alignment: .top) {
-                        Text(key).font(Theme.sans(12, .semibold)).foregroundStyle(Theme.text2).frame(width: 110, alignment: .leading)
-                        if let child = fields[key] {
-                            if case .object = child { JSONTree(value: child, depth: depth + 1) }
-                            else if case .array = child { JSONTree(value: child, depth: depth + 1) }
-                            else { Text(child.display()).font(Theme.mono(12)).foregroundStyle(Theme.text1).frame(maxWidth: .infinity, alignment: .leading) }
-                        }
-                    }
-                }
-            }
-        default:
-            Text(value.display()).font(Theme.mono(13)).foregroundStyle(Theme.text1)
-        }
-    }
-}

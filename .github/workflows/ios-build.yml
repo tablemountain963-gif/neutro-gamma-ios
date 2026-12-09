@@ -86,11 +86,12 @@ jobs:
           print(best[1])
           PY
           )"
+          rm -rf "$RUNNER_TEMP/TestResults.xcresult"
           xcodebuild test \
             -project NeutroGamma.xcodeproj \
             -scheme NeutroGamma \
             -destination "platform=iOS Simulator,id=${UDID},arch=arm64" \
-            -only-testing:NeutroGammaTests \
+            -resultBundlePath "$RUNNER_TEMP/TestResults.xcresult" \
             ONLY_ACTIVE_ARCH=YES \
             ARCHS=arm64 \
             ENABLE_TESTABILITY=YES \
@@ -98,6 +99,26 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             COMPILER_INDEX_STORE_ENABLE=NO
+          mkdir -p screenshots
+          python3 - << 'PY'
+          import os, shutil, subprocess
+          root = os.environ["RUNNER_TEMP"] + "/TestResults.xcresult"
+          out = "screenshots"
+          n = 0
+          for dirpath, _, files in os.walk(root):
+              for name in files:
+                  path = os.path.join(dirpath, name)
+                  if name.lower().endswith(".png"):
+                      shutil.copy(path, os.path.join(out, f"{n:02d}-{name}"))
+                      n += 1
+                      continue
+                  kind = subprocess.run(["file", "-b", path], capture_output=True, text=True).stdout
+                  if "PNG image" in kind:
+                      shutil.copy(path, os.path.join(out, f"{n:02d}.png"))
+                      n += 1
+          print(f"exported {n} screenshots")
+          PY
+          ls -la screenshots || true
 
       - name: Archive unsigned Release
         run: |
@@ -123,6 +144,12 @@ jobs:
           cp -R "$APP" "$STAGE/Payload/"
           (cd "$STAGE" && zip -qry "$GITHUB_WORKSPACE/NeutroGamma-unsigned.ipa" Payload)
           unzip -l NeutroGamma-unsigned.ipa | head -40
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NeutroGamma-screenshots
+          path: screenshots
+          if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
         with:
