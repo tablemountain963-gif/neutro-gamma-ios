@@ -173,7 +173,6 @@ struct ModuleView: View {
                     .font(Theme.sans(15, .semibold)).foregroundStyle(Theme.goldPale)
                 FeedStatusCard()
                 Text(module.title).font(Theme.sans(28, .bold)).foregroundStyle(Theme.text1)
-                    .accessibilityIdentifier("screen-\(module.rawValue)")
                 moduleBody
                 if module == .shadows {
                     Text("Strategy changes stay on the desk. This app does not send orders.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
@@ -182,6 +181,7 @@ struct ModuleView: View {
             .padding(16)
         }
         .clearsDock()
+        .accessibilityIdentifier("screen-\(module.rawValue)")
         .refreshable { await store.forceRefresh() }
     }
 
