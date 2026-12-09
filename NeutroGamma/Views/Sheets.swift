@@ -101,6 +101,7 @@ struct StrikeInspectSheet: View {
 struct RiskRewardSheet: View {
     @Environment(TerminalStore.self) private var store
     var strike: Double
+    @State private var side = "Put"
     @State private var entry = ""
     @State private var target = ""
     @State private var stop = ""
@@ -108,8 +109,17 @@ struct RiskRewardSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Strike \(Fmt.px(strike, 0))") {
-                    Text("Bid —   Ask —   Mid —")
+                Section("\(Fmt.px(strike, 0))\(side == "Put" ? "P" : "C")") {
+                    Text("NO QUOTES IN FEED")
+                        .font(Theme.sans(10, .bold))
+                        .foregroundStyle(Theme.amber)
+                    Picker("Side", selection: $side) {
+                        Text("Call").tag("Call")
+                        Text("Put").tag("Put")
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: side) { _, _ in entry = ""; stop = ""; target = "" }
+                    Text("Bid —   Ask —   Mid —   Spread —")
                         .font(Theme.mono(13))
                     Text("Entry, stop and target start blank. Bid and ask stay — until the feed has per-strike quotes. This sheet does not send an order.")
                         .font(Theme.sans(13))
@@ -130,6 +140,7 @@ struct RiskRewardSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { store.rrStrike = nil } } }
         }
         .preferredColorScheme(.dark)
+        .onAppear { side = store.preferredRRSide(strike: strike) }
     }
 
     private func labeled(_ title: String, _ value: Binding<String>) -> some View {

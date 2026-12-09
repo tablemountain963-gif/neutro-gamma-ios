@@ -47,7 +47,7 @@ struct GammaMapView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 keyPill("SPOT", spotValue, id: "spot", tint: .white)
-                keyPill("FLIP", store.quotedFlip.primaryText, id: "flip", tint: Theme.text1)
+                keyPill("FLIP", store.quotedFlip.primaryText, id: "flip", tint: Theme.text1, tag: store.quotedFlip.sourceTag)
                 if let call = store.ladder?.callWall {
                     keyPill("CALL", "\(Fmt.px(call, 0)) C", id: "k\(call)", tint: Theme.sky)
                 }
@@ -134,10 +134,10 @@ struct GammaMapView: View {
     }
 
     private var replayFlipLabel: String {
-        if store.viewingHistory {
-            return store.activeFrame?.flip.map { "flip \(Fmt.px($0))" } ?? "flip —"
-        }
-        return store.quotedFlip.primary.map { "flip \(Fmt.px($0))" } ?? "flip —"
+        let flip = store.viewingHistory ? store.activeFrame?.flip : store.quotedFlip.primary
+        guard let flip else { return "flip —" }
+        let src = store.viewingHistory ? store.activeFrame?.flipSrc : store.quotedFlip.sourceTag
+        return src.map { "flip \(Fmt.px(flip)) \($0)" } ?? "flip \(Fmt.px(flip))"
     }
 
     private var replayBar: some View {
@@ -232,7 +232,14 @@ struct GammaMapView: View {
         case .flip(let flip):
             ZStack(alignment: .leading) {
                 Rectangle().stroke(Theme.text3, style: StrokeStyle(lineWidth: 1, dash: [4, 4])).frame(height: 1)
-                Text("Flip \(Fmt.px(flip))")
+                HStack(spacing: 4) {
+                    Text("Flip \(Fmt.px(flip))")
+                    if let tag = store.quotedFlip.sourceTag, !store.viewingHistory {
+                        Text(tag).font(Theme.sans(8.5, .semibold)).foregroundStyle(Theme.text3)
+                    } else if store.viewingHistory, let tag = store.activeFrame?.flipSrc {
+                        Text(tag).font(Theme.sans(8.5, .semibold)).foregroundStyle(Theme.text3)
+                    }
+                }
                     .font(Theme.mono(11.5, .semibold))
                     .foregroundStyle(Theme.text1)
                     .padding(.horizontal, 8)
@@ -263,10 +270,15 @@ struct GammaMapView: View {
         }
     }
 
-    private func keyPill(_ title: String, _ value: String, id: String, tint: Color) -> some View {
+    private func keyPill(_ title: String, _ value: String, id: String, tint: Color, tag: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(title).font(Theme.sans(9, .bold)).tracking(0.6).foregroundStyle(Theme.text3)
             Text(value).font(Theme.mono(12, .semibold)).foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.7)
+            if let tag {
+                Text(tag).font(Theme.sans(8.5)).foregroundStyle(Theme.text3).lineLimit(1)
+                    .padding(.horizontal, 4)
+                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.hair, lineWidth: 0.5))
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 8)
@@ -383,8 +395,14 @@ struct StrikeRowView: View {
         }
         .frame(height: 50)
         .background(scrubbed ? Color.white.opacity(0.07) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+        .modifier(LevelCopyGesture(enabled: isKingFlag || isCallWall) { store.copyLevelSummary() })
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityName)
+    }
+
+    private var isCallWall: Bool {
+        if let call = store.ladder?.callWall, abs(call - row.strike) < 0.01 { return true }
+        return false
     }
 
     private var isPutWall: Bool {
@@ -462,6 +480,18 @@ struct StrikeRowView: View {
             }
         } else {
             Text("·").font(Theme.mono(11)).foregroundStyle(Theme.text3)
+        }
+    }
+}
+
+private struct LevelCopyGesture: ViewModifier {
+    var enabled: Bool
+    var action: () -> Void
+    @ViewBuilder func body(content: Content) -> some View {
+        if enabled {
+            content.highPriorityGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in action() })
+        } else {
+            content
         }
     }
 }

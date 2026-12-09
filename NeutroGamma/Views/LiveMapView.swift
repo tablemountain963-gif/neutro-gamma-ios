@@ -43,7 +43,18 @@ struct LiveMapView: View {
                     .font(Theme.sans(12))
                     .foregroundStyle(Theme.text3)
                     .lineLimit(2)
+                if !store.dayChange.isTrusted {
+                    Text("prior close unverified")
+                        .font(Theme.sans(9.5, .bold))
+                        .foregroundStyle(Theme.amber)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Theme.amber.opacity(0.08), in: Capsule())
+                        .overlay(Capsule().stroke(Theme.amber.opacity(0.4), lineWidth: 0.5))
+                }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(dayChangeLabel)
             if let high = store.sessionHigh, let low = store.sessionLow {
                 Text("H \(Fmt.px(high)) · L \(Fmt.px(low))")
                     .font(Theme.mono(12))
@@ -57,8 +68,15 @@ struct LiveMapView: View {
     }
 
     private var changeColor: Color {
-        guard store.dayChange.isTrusted, let points = store.dayChange.points else { return Theme.text2 }
+        guard let points = store.dayChange.points else { return Theme.text2 }
+        if !store.dayChange.isTrusted { return Theme.amber.opacity(0.85) }
         return points >= 0 ? Theme.teal : Theme.coral
+    }
+
+    private var dayChangeLabel: String {
+        let number = store.dayChange.headline
+        if store.dayChange.isTrusted { return "Day change \(number)" }
+        return "Day change \(number), prior close unverified"
     }
 
     private var regime: some View {
@@ -130,7 +148,7 @@ struct LiveMapView: View {
         return LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
             tile("NET GEX", Fmt.money(net), (net ?? 0) >= 0 ? Theme.teal : Theme.crimson, "0DTE sum", nil)
             tile("NET DAG", Fmt.money(dag), (dag ?? 0) >= 0 ? Theme.teal : Theme.crimson, "delta-adjusted", nil)
-            tile("FLIP", store.quotedFlip.primaryText, Theme.text1, "re-priced · cumulative flip: \(store.quotedFlip.cumulativeText)", "flip")
+            tile("FLIP", store.quotedFlip.primaryText, Theme.text1, store.quotedFlip.sourceTag ?? "", store.quotedFlip.primary == nil ? nil : "flip")
             tile("KING", store.ladder?.king.map { Fmt.px($0, 0) } ?? "—", Theme.amber, kingSubtitle, store.ladder?.king.map { "k\($0)" })
         }
     }

@@ -45,15 +45,18 @@ struct QuotedFlip: Equatable {
     var primaryIsRepriced: Bool
     var cumulative: Double?
     var chain: Double?
+    /// gmap `flip_src`. Hidden when there is no flip.
+    var source: String?
 
-    /// Flip on screen is only the re-priced ladder value. Cumulative stays a separate label.
-    static func resolve(repriced: Double?, cumulative: Double?, chain: Double?) -> QuotedFlip {
-        QuotedFlip(primary: repriced, primaryIsRepriced: repriced != nil, cumulative: cumulative, chain: chain)
+    /// Flip on screen is only `gmap.levels.flip`. Cumulative stays a separate label.
+    static func resolve(repriced: Double?, cumulative: Double?, chain: Double?, source: String? = nil) -> QuotedFlip {
+        QuotedFlip(primary: repriced, primaryIsRepriced: repriced != nil, cumulative: cumulative, chain: chain, source: repriced == nil ? nil : source)
     }
 
     var cumulativeText: String { cumulative.map { Fmt.px($0) } ?? "none" }
     var chainText: String { chain.map { Fmt.px($0) } ?? "—" }
-    var primaryText: String { primary.map { Fmt.px($0) } ?? "none" }
+    var primaryText: String { primary.map { Fmt.px($0) } ?? "—" }
+    var sourceTag: String? { primary == nil ? nil : source }
 }
 
 enum DayChangeTrust: Equatable { case tradier, dashboard, unverified }
@@ -80,8 +83,9 @@ struct DayChange: Equatable {
             let pct = percent.map { " (" + Fmt.sgn($0 * 100) + "%)" } ?? ""
             return Fmt.sgn(points) + pct
         case .unverified:
-            if let points { return Fmt.sgn(points) + " unverified" }
-            return "Unverified"
+            guard let points else { return "—" }
+            let pct = percent.map { " (" + Fmt.sgn($0 * 100) + "%)" } ?? ""
+            return Fmt.sgn(points) + pct
         }
     }
 
@@ -191,10 +195,18 @@ enum ExpectedMove {
     /// 3:59 PM ET 722C mid + 722P mid. Example only. Not a live quote.
     static let exampleStraddle = 7.90
     static let exampleSource = "EXAMPLE · 3:59 PM ET 722C+722P"
+    static let staleAfterMs: Int64 = 15 * 60 * 1000
 
     static func isValid(_ value: Double?) -> Bool {
         guard let value, value.isFinite, value > 0 else { return false }
         return true
+    }
+
+    /// Hide the bracket when gmap `captured_at` is missing or older than 15 minutes.
+    static func isFresh(capturedAt: Int64?, now: Int64) -> Bool {
+        guard let capturedAt else { return false }
+        let age = now - capturedAt
+        return age >= 0 && age <= staleAfterMs
     }
     static func chip(_ straddle: Double, example: Bool = false) -> String {
         let money = String(format: "EM ±$%.2f", straddle)

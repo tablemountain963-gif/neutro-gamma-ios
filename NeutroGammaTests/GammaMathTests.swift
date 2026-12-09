@@ -99,15 +99,40 @@ final class GammaMathTests: XCTestCase {
         XCTAssertEqual(QuotedFlip.primaryLabel, "Flip")
         XCTAssertEqual(QuotedFlip.cumulativeLabel, "Cumulative flip")
         XCTAssertEqual(QuotedFlip.chainLabel, "Zero γ (chain)")
-        let fallback = QuotedFlip.resolve(repriced: nil, cumulative: 719.03, chain: nil)
+        let tagged = QuotedFlip.resolve(repriced: 728.37, cumulative: nil, chain: nil, source: "0DTE re-priced")
+        XCTAssertEqual(tagged.sourceTag, "0DTE re-priced")
+        let fallback = QuotedFlip.resolve(repriced: nil, cumulative: 719.03, chain: nil, source: "0DTE cumulative")
         XCTAssertNil(fallback.primary)
+        XCTAssertNil(fallback.sourceTag)
+        XCTAssertEqual(fallback.primaryText, "—")
         XCTAssertEqual(fallback.cumulativeText, Fmt.px(719.03))
         XCTAssertFalse(fallback.primaryIsRepriced)
+        let now: Int64 = 1_700_000_000_000
+        XCTAssertTrue(ExpectedMove.isFresh(capturedAt: now - 10 * 60 * 1000, now: now))
+        XCTAssertFalse(ExpectedMove.isFresh(capturedAt: now - 20 * 60 * 1000, now: now))
+        XCTAssertFalse(ExpectedMove.isFresh(capturedAt: nil, now: now))
+        let missing = DayChange.resolve(spot: 722.45, quotedChange: 1.31, raw: Data("{}".utf8))
+        XCTAssertEqual(missing.trust, .unverified)
+        XCTAssertFalse(missing.headline.contains("unverified"))
         XCTAssertEqual(ExpectedMove.chip(7.90), "EM ±$7.90")
         XCTAssertEqual(ExpectedMove.chip(ExpectedMove.exampleStraddle, example: true), "EM ±$7.90 EXAMPLE")
         XCTAssertEqual(ExpectedMove.exampleStraddle, 7.90)
         XCTAssertFalse(ExpectedMove.isValid(0))
         XCTAssertFalse(ExpectedMove.isValid(nil))
+    }
+
+    func testGmapOmitsOptionalFields() throws {
+        let json = Data(#"{"symbol":"SPY","spot":722.45}"#.utf8)
+        let gmap = try JSONDecoder().decode(GmapResponse.self, from: json)
+        XCTAssertNil(gmap.levels?.flip)
+        XCTAssertNil(gmap.flipSrc)
+        XCTAssertNil(gmap.straddle)
+        XCTAssertNil(gmap.capturedAt)
+        XCTAssertNil(gmap.ivTouch)
+        XCTAssertTrue(gmap.touch.isEmpty)
+        let point = try JSONDecoder().decode(TimelinePoint.self, from: Data(#"{"t":1,"flip":null}"#.utf8))
+        XCTAssertNil(point.flip)
+        XCTAssertNil(point.flipSrc)
     }
 
     func testOvernightCaptureWithoutMapDecodesEmpty() throws {

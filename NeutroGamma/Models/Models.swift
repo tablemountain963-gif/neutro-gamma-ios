@@ -261,9 +261,9 @@ public struct ChartRow: Codable, Equatable, Sendable, Identifiable {
 }
 
 public struct TimelinePoint: Codable, Equatable, Sendable {
-    public let t: Millis, spot: Double?, net: Double?, flip: Double?, cw: Double?, pw: Double?
+    public let t: Millis, spot: Double?, net: Double?, flip: Double?, flipSrc: String?, cw: Double?, pw: Double?
     public let gexNear: Double?, daNear: Double?
-    enum CodingKeys: String, CodingKey { case t, spot, net, flip, cw, pw, gexNear = "gex_near", daNear = "da_near" }
+    enum CodingKeys: String, CodingKey { case t, spot, net, flip, flipSrc = "flip_src", cw, pw, gexNear = "gex_near", daNear = "da_near" }
 }
 public struct HeatColumn: Codable, Equatable, Sendable {
     public let t: Millis, spot: Double?
@@ -390,7 +390,11 @@ public struct LiveGridResponse: Codable, Equatable, Sendable {            // GET
 public struct GmapLevels: Codable, Equatable, Sendable { public let flip: Double?, king: Double?, gate: Double?, floor: Double?, ceiling: Double? }
 public struct GmapGate: Codable, Equatable, Sendable { public let k: Double?, g: Double?, frac: Double?, side: String? }
 public struct GmapTouch: Codable, Equatable, Sendable {
-    public let name: String, level: Double, dist: Double, touch: Double, closeBeyond: Double?
+    public let name: String?
+    public let level: Double?
+    public let dist: Double?
+    public let touch: Double?
+    public let closeBeyond: Double?
     enum CodingKeys: String, CodingKey { case name, level, dist, touch, closeBeyond = "close_beyond" }
 }
 public struct GmapStep: Codable, Equatable, Sendable { public let k: Double, name: String? }

@@ -60,6 +60,7 @@ struct ReplayFrame: Identifiable, Equatable {
     var capturedAt: Millis
     var spot: Double
     var flip: Double?
+    var flipSrc: String?
     var netGex: Double?
     var netDa: Double?
     var chart: [ChartRow]
@@ -305,6 +306,13 @@ final class TerminalStore {
         try? await client.logout()
         KeychainStore.delete()
         setDemo(true)
+    }
+
+    /// Put when this strike is the King and its GEX is negative. Otherwise Call.
+    func preferredRRSide(strike: Double) -> String {
+        guard let king = ladder?.king, abs(king - strike) < 0.01 else { return "Call" }
+        let gex = ladder?.rows.first { abs($0.strike - strike) < 0.01 }?.gex ?? 0
+        return gex < 0 ? "Put" : "Call"
     }
 
     func copyLevelSummary() {
@@ -561,14 +569,14 @@ final class TerminalStore {
         if let stateSpot = state?.spot, let spot, spot != 0, abs(spot - stateSpot) / spot < 0.005 {
             chain = state?.zeroGamma
         }
-        quotedFlip = QuotedFlip.resolve(repriced: gmapMatches ? gmap?.levels?.flip : nil, cumulative: cap?.flip, chain: chain)
+        let repriced = gmapMatches ? gmap?.levels?.flip : nil
+        quotedFlip = QuotedFlip.resolve(repriced: repriced, cumulative: cap?.flip, chain: chain, source: repriced == nil ? nil : gmap?.flipSrc)
         emStraddle = nil
         emIsExample = false
-        if demoMode {
-            emStraddle = ExpectedMove.exampleStraddle
-            emIsExample = true
-        } else if gmapMatches, let straddle = gmap?.straddle, let spot, ExpectedMove.isValid(straddle), straddle < spot * 0.2 {
+        if gmapMatches, let straddle = gmap?.straddle, let spot, ExpectedMove.isValid(straddle), straddle < spot * 0.2,
+           ExpectedMove.isFresh(capturedAt: gmap?.capturedAt, now: millisNow()) {
             emStraddle = straddle
+            emIsExample = abs(straddle - ExpectedMove.exampleStraddle) < 0.02
         }
         rebuildReplay(spot: spot)
         rebuildLadder(spot: viewingHistory ? activeFrame?.spot ?? spot : spot, gmapMatches: gmapMatches && !viewingHistory)
@@ -587,6 +595,13 @@ final class TerminalStore {
         return hist.day == cap?.zExpiry || hist.day == tick?.session
     }
 
+    /// Flip trail only. King is not on `state.timeline.points`, so replay draws no king notches.
+    private func timelineFlip(near t: Millis) -> (flip: Double?, src: String?) {
+        let state = decodePayload(StatePayload.self, key: "state/\(symbol)") ?? (symbol == "SPY" ? decodePayload(StatePayload.self, key: "state/SPY") : nil)
+        guard let point = state?.timeline?.min(by: { abs($0.t - t) < abs($1.t - t) }), abs(point.t - t) < 180_000 else { return (nil, nil) }
+        return (point.flip, point.flip == nil ? nil : point.flipSrc)
+    }
+
     private func rebuildReplay(spot: Double?) {
         var frames: [ReplayFrame] = []
         if let hist, histMatches, let cap {
@@ -596,11 +611,12 @@ final class TerminalStore {
                     let million = index < col.g.count ? col.g[index] : nil
                     chart.append(.row(k: strike, gex: million.map { $0 * 1_000_000 }))
                 }
-                frames.append(ReplayFrame(capturedAt: col.t, spot: col.spot ?? cap.spot, flip: nil, netGex: nil, netDa: nil, chart: chart, label: Fmt.etTime(col.t)))
+                let trail = timelineFlip(near: col.t)
+                frames.append(ReplayFrame(capturedAt: col.t, spot: col.spot ?? cap.spot, flip: trail.flip, flipSrc: trail.src, netGex: nil, netDa: nil, chart: chart, label: Fmt.etTime(col.t)))
             }
         }
         if let cap {
-            frames.append(ReplayFrame(capturedAt: cap.capturedAt, spot: spot ?? cap.spot, flip: quotedFlip.primary, netGex: cap.netGex, netDa: cap.netDa, chart: cap.chart, label: "NOW"))
+            frames.append(ReplayFrame(capturedAt: cap.capturedAt, spot: spot ?? cap.spot, flip: quotedFlip.primary, flipSrc: quotedFlip.sourceTag, netGex: cap.netGex, netDa: cap.netDa, chart: cap.chart, label: "NOW"))
             archive.remember(symbol: symbol, capturedAt: cap.capturedAt, spot: spot ?? cap.spot, flip: quotedFlip.primary, netGex: cap.netGex, netDa: cap.netDa, chart: cap.chart)
         }
         let stickToEnd = replayIndex >= replay.count - 1 || replay.isEmpty
@@ -630,7 +646,7 @@ final class TerminalStore {
             return
         }
         let close = gmapMatches ? gmap?.closeMs : nil
-        let iv = gmapMatches ? (gmap?.ivTouch ?? gmap?.iv) : nil
+        let iv = gmapMatches ? gmap?.ivTouch : nil
         let em = gmapMatches ? emStraddle : nil
         let built = GammaStrikeRow.build(
             cap: sourceCap, spot: spot,
