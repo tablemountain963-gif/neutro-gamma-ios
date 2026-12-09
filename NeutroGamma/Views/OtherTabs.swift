@@ -1,6 +1,20 @@
 import Charts
 import SwiftUI
 
+enum DeskWords {
+    static func phrase(_ raw: String?) -> String {
+        guard let raw, !raw.isEmpty else { return "" }
+        switch raw {
+        case "neg_squeeze": return "Negative squeeze"
+        case "king_node": return "King node"
+        case "range_fade": return "Range fade"
+        case "neg_slide": return "Negative slide"
+        default:
+            return raw.replacingOccurrences(of: "_", with: " ").capitalized
+        }
+    }
+}
+
 extension JSONValue {
     var object: [String: JSONValue]? { if case .object(let o) = self { return o } else { return nil } }
     var bool: Bool? { if case .bool(let b) = self { return b } else { return nil } }
@@ -35,7 +49,7 @@ struct SignalsView: View {
                             HStack {
                                 Text(card["symbol"]?.display() ?? "").font(Theme.mono(12, .bold)).foregroundStyle(Theme.sky)
                                 Spacer()
-                                Text(card["mode"]?.display() ?? card["type"]?.display() ?? "").font(Theme.sans(11, .bold)).foregroundStyle(Theme.text3)
+                                Text(DeskWords.phrase(card["mode"]?.stringValue ?? card["type"]?.stringValue)).font(Theme.sans(11, .bold)).foregroundStyle(Theme.text3)
                             }
                             Text(card["title"]?.display() ?? "Signal").font(Theme.sans(16, .semibold)).foregroundStyle(Theme.text1)
                             HStack {
