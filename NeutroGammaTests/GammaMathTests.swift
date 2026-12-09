@@ -100,8 +100,12 @@ final class GammaMathTests: XCTestCase {
         XCTAssertEqual(QuotedFlip.cumulativeLabel, "Cumulative flip")
         XCTAssertEqual(QuotedFlip.chainLabel, "Zero γ (chain)")
         let fallback = QuotedFlip.resolve(repriced: nil, cumulative: 719.03, chain: nil)
-        XCTAssertEqual(fallback.primary, 719.03)
+        XCTAssertNil(fallback.primary)
+        XCTAssertEqual(fallback.cumulativeText, Fmt.px(719.03))
         XCTAssertFalse(fallback.primaryIsRepriced)
+        XCTAssertEqual(ExpectedMove.chip(5.8), "EM ±$5.80")
+        XCTAssertFalse(ExpectedMove.isValid(0))
+        XCTAssertFalse(ExpectedMove.isValid(nil))
     }
 
     func testOvernightCaptureWithoutMapDecodesEmpty() throws {
@@ -138,7 +142,8 @@ final class GammaMathTests: XCTestCase {
         XCTAssertEqual(SessionPhase.resolve(date: try et(year: 2026, month: 12, day: 9, hour: 11, minute: 0), overnightOn: false), .midday)
         XCTAssertEqual(SessionPhase.resolve(date: try et(year: 2026, month: 12, day: 9, hour: 14, minute: 30), overnightOn: false), .gammaAccel)
         XCTAssertEqual(SessionPhase.resolve(date: try et(year: 2026, month: 12, day: 9, hour: 15, minute: 10), overnightOn: false), .power)
-        XCTAssertEqual(SessionPhase.resolve(date: try et(year: 2026, month: 12, day: 9, hour: 21, minute: 30), overnightOn: true), .overnight)
+        XCTAssertEqual(SessionPhase.resolve(date: try et(year: 2026, month: 12, day: 9, hour: 16, minute: 5), overnightOn: false), .postClose)
+        XCTAssertEqual(SessionPhase.resolve(date: try et(year: 2026, month: 12, day: 9, hour: 21, minute: 30), overnightOn: true), .closed)
         XCTAssertEqual(MarketCalendar.sessionOf(try et(year: 2026, month: 12, day: 25, hour: 12, minute: 0)), .closed)
         XCTAssertFalse(FeedWatchdog.isStale(ageSeconds: 10, session: .rth))
         XCTAssertTrue(FeedWatchdog.isStale(ageSeconds: 16, session: .rth))

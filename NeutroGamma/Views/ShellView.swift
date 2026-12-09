@@ -33,7 +33,7 @@ struct RootView: View {
         .sheet(isPresented: Binding(get: { store.inspectedStrike != nil }, set: { if !$0 { store.inspectedStrike = nil } })) {
             if let strike = store.inspectedStrike {
                 StrikeInspectSheet(strike: strike)
-                    .presentationDetents([.medium, .large])
+                    .presentationDetents([.height(478), .height(880)])
                     .presentationDragIndicator(.visible)
             }
         }
@@ -86,21 +86,14 @@ struct StatusBar: View {
 
     private var mode: (text: String, color: Color, pulse: Bool) {
         let session = MarketCalendar.sessionOf(Date())
-        let overnight = store.tick?.overnight?.on == true || store.cap?.overnight == true || session == .ah
-        if overnight { return ("OVERNIGHT", Theme.amber, false) }
-        if store.demoMode {
-            switch session {
-            case .closed: return ("DEMO · CLOSED", Theme.text2, false)
-            case .pre: return ("DEMO · PRE", Theme.amber, false)
-            case .ah: return ("OVERNIGHT", Theme.amber, false)
-            case .rth: return ("DEMO", Theme.amber, false)
-            }
-        }
+        let engineOn = store.tick?.overnight?.on == true || store.cap?.overnight == true
+        if session == .rth && store.demoMode && !engineOn { return ("DEMO", Theme.amber, false) }
+        if session != .rth && engineOn { return ("OVERNIGHT", Theme.amber, false) }
         let age = store.telemetry?.captureAgeSeconds ?? store.telemetry?.tickLagSeconds
         switch session {
         case .closed: return ("CLOSED", Theme.text2, false)
-        case .pre: return ("PRE", Theme.amber, false)
-        case .ah: return ("OVERNIGHT", Theme.amber, false)
+        case .pre: return ("PRE-MARKET", Theme.amber, false)
+        case .ah: return ("AFTER HOURS", Theme.amber, false)
         case .rth:
             if FeedWatchdog.isStale(ageSeconds: age, session: .rth) {
                 let seconds = age ?? 0

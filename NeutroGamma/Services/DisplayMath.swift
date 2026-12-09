@@ -46,8 +46,9 @@ struct QuotedFlip: Equatable {
     var cumulative: Double?
     var chain: Double?
 
+    /// Flip on screen is only the re-priced ladder value. Cumulative stays a separate label.
     static func resolve(repriced: Double?, cumulative: Double?, chain: Double?) -> QuotedFlip {
-        QuotedFlip(primary: repriced ?? cumulative, primaryIsRepriced: repriced != nil, cumulative: cumulative, chain: chain)
+        QuotedFlip(primary: repriced, primaryIsRepriced: repriced != nil, cumulative: cumulative, chain: chain)
     }
 
     var cumulativeText: String { cumulative.map { Fmt.px($0) } ?? "none" }
@@ -163,25 +164,35 @@ enum SessionPhase: String, Equatable {
     case midday = "MIDDAY CHOP"
     case gammaAccel = "GAMMA ACCEL"
     case power = "POWER HOUR / PINNING"
+    case postClose = "POST-CLOSE"
     case pre = "PRE-MARKET"
     case after = "AFTER HOURS"
-    case overnight = "OVERNIGHT"
     case closed = "CLOSED"
 
+    /// 4:00–4:15 PM ET is POST-CLOSE. After 8:00 PM, before 4:00 AM, and weekends the pill is CLOSED.
     static func resolve(date: Date, overnightOn: Bool) -> SessionPhase {
-        if overnightOn { return .overnight }
+        _ = overnightOn
         switch MarketCalendar.sessionOf(date) {
         case .closed: return .closed
         case .pre: return .pre
         case .ah: return .after
         case .rth:
             let hm = MarketCalendar.etParts(date).hm
+            if hm >= 1600 { return .postClose }
             if hm < 1030 { return .openDrive }
             if hm < 1400 { return .midday }
             if hm < 1500 { return .gammaAccel }
             return .power
         }
     }
+}
+
+enum ExpectedMove {
+    static func isValid(_ value: Double?) -> Bool {
+        guard let value, value.isFinite, value > 0 else { return false }
+        return true
+    }
+    static func chip(_ straddle: Double) -> String { String(format: "EM ±$%.2f", straddle) }
 }
 
 struct PollPlan: Equatable {

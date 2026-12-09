@@ -1,6 +1,29 @@
 import SwiftUI
 
 extension Color {
+    init(hex: UInt32, opacity: Double = 1) {
+        self.init(.sRGB, red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255, opacity: opacity)
+    }
+}
+
+enum NG {
+    static let canvas = Color(hex: 0x000000), s1 = Color(hex: 0x0E1014), s2 = Color(hex: 0x15181E)
+    static let hair = Color(hex: 0x262A34), hair2 = Color(hex: 0x3A4152)
+    static let t1 = Color(hex: 0xF2F4F8), t2 = Color(hex: 0xA3A9B6), t3 = Color(hex: 0x6B7280)
+    static let sky = Color(hex: 0x0EA5E9), teal = Color(hex: 0x2DD4BF), emerald = Color(hex: 0x10B981)
+    static let crimson = Color(hex: 0xF43F5E), coral = Color(hex: 0xFB7185), amber = Color(hex: 0xF59E0B), flipAmber = Color(hex: 0xFBBF24)
+    static let newBlue = Color(hex: 0x0284C7), newText = Color(hex: 0x38BDF8)
+    static let posNum = Color(hex: 0x9FE7DD), negNum = Color(hex: 0xF3B4BF), flipPill = Color(hex: 0x1F2430)
+    static let em = Color(hex: 0xA78BFA)
+    static let hairline: CGFloat = 0.5
+}
+
+extension Font {
+    static func ui(_ s: CGFloat, _ w: Font.Weight = .regular) -> Font { .system(size: s, weight: w) }
+    static func mono(_ s: CGFloat, _ w: Font.Weight = .regular) -> Font { .system(size: s, weight: w, design: .monospaced).monospacedDigit() }
+}
+
+extension Color {
     static let neutroCanvas = Color.black
     static let neutroElevated = Color(red: 14 / 255, green: 16 / 255, blue: 20 / 255)
     static let neutroCard = Color(red: 21 / 255, green: 24 / 255, blue: 30 / 255)

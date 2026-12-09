@@ -3,6 +3,7 @@ import SwiftUI
 struct GammaMapView: View {
     @Environment(TerminalStore.self) private var store
     @State private var scrubStrike: Double?
+    @State private var levelMenu: Double?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -16,6 +17,13 @@ struct GammaMapView: View {
                 ladder
             }
             if store.replay.count > 1 { replayBar }
+        }
+        .confirmationDialog("Level", isPresented: Binding(get: { levelMenu != nil }, set: { if !$0 { levelMenu = nil } }), titleVisibility: .visible) {
+            Button("Copy level summary") { store.copyLevelSummary() }
+            Button("Risk / Reward") {
+                if let strike = levelMenu { store.rrStrike = strike }
+            }
+            Button("Cancel", role: .cancel) {}
         }
         .overlay(alignment: .bottomTrailing) {
             if store.ladder?.availability == .ready {
@@ -82,9 +90,12 @@ struct GammaMapView: View {
                     .background(Theme.card, in: RoundedRectangle(cornerRadius: 6))
             }
             Text(store.distanceMode ? "Δ SPOT" : "STRIKE").frame(width: 52, alignment: .leading)
-            Text("NET GEX / Δ").frame(maxWidth: .infinity, alignment: .leading)
-            Text("FLOW / DAG Δ").frame(width: 96, alignment: .trailing)
-            Text("PROB").frame(width: 40, alignment: .trailing)
+            Text("NET GEX · Δ").frame(maxWidth: .infinity, alignment: .leading)
+            Text("DAG · Δ").frame(width: 88, alignment: .trailing)
+            Text("TOUCH").frame(width: 48, alignment: .trailing)
+            if let em = store.emStraddle {
+                Text(ExpectedMove.chip(em)).font(Theme.mono(8, .heavy)).foregroundStyle(NG.em).lineLimit(1)
+            }
         }
         .font(Theme.sans(9.5, .bold))
         .foregroundStyle(Theme.text3)
@@ -116,8 +127,18 @@ struct GammaMapView: View {
         }
     }
 
+    private var replayFlipLabel: String {
+        if store.viewingHistory {
+            return store.activeFrame?.flip.map { "flip \(Fmt.px($0))" } ?? "flip —"
+        }
+        return store.quotedFlip.primary.map { "flip \(Fmt.px($0))" } ?? "flip —"
+    }
+
     private var replayBar: some View {
         HStack(spacing: 8) {
+            Text(replayFlipLabel)
+                .font(Theme.mono(10, .semibold))
+                .foregroundStyle(Theme.text3)
             Text(store.viewingHistory ? (store.activeFrame?.label ?? "Replay") : "NOW")
                 .font(Theme.mono(10, .bold))
                 .foregroundStyle(store.viewingHistory ? Theme.amber : Theme.emerald)
@@ -139,11 +160,11 @@ struct GammaMapView: View {
     private var items: [LadderItem] {
         let rows = visibleRows
         let spot = store.displaySpot ?? 0
-        let flip = store.quotedFlip.primary
-        let em = store.emStraddle
+        let flip = store.viewingHistory ? store.activeFrame?.flip : store.quotedFlip.primary
+        let em = store.viewingHistory ? nil : store.emStraddle
         var output: [LadderItem] = []
         var spotDone = false
-        var flipDone = flip == nil
+        var flipDone = flip == nil || (spot != 0 && abs((flip ?? 0) / spot - 1) > 0.04)
         var hiDone = em == nil
         var loDone = em == nil
         let hi = em.map { spot + $0 } ?? 0
@@ -153,13 +174,13 @@ struct GammaMapView: View {
                 output.append(.flip(flip)); flipDone = true
             }
             if !hiDone, hi > row.strike {
-                output.append(.em(hi, "1σ EM high")); hiDone = true
+                output.append(.em(hi, "EM HIGH")); hiDone = true
             }
             if !spotDone, spot > row.strike {
                 output.append(.spot(spot)); spotDone = true
             }
             if !loDone, lo > row.strike {
-                output.append(.em(lo, "1σ EM low")); loDone = true
+                output.append(.em(lo, "EM LOW")); loDone = true
             }
             output.append(.strike(row))
         }
@@ -210,8 +231,8 @@ struct GammaMapView: View {
                     .foregroundStyle(Theme.text1)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 2)
-                    .background(Theme.card, in: Capsule())
-                    .overlay(Capsule().stroke(Theme.hair, lineWidth: 0.5))
+                    .background(NG.flipPill, in: Capsule())
+                    .overlay(Capsule().stroke(NG.hair2, lineWidth: 0.5))
                     .padding(.leading, 6)
             }
             .frame(height: 24)
@@ -219,7 +240,7 @@ struct GammaMapView: View {
             HStack {
                 Text("\(name) \(Fmt.px(level))")
                     .font(Theme.mono(10, .bold))
-                    .foregroundStyle(Theme.amber)
+                    .foregroundStyle(NG.em)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 2)
                     .background(Theme.amber.opacity(0.12), in: Capsule())
@@ -229,9 +250,9 @@ struct GammaMapView: View {
         case .strike(let row):
             StrikeRowView(row: row, maxAbs: maxAbs, scrubbed: scrubStrike == row.strike)
                 .onTapGesture {
+                    guard !store.viewingHistory else { store.banner = "Replay: back to live to inspect a strike"; return }
                     scrubStrike = nil
                     store.inspectedStrike = row.strike
-                    FeedbackEngine.shared.tap()
                 }
         }
     }
@@ -246,8 +267,12 @@ struct GammaMapView: View {
         .padding(.vertical, 5)
         .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hair, lineWidth: 0.5))
-        .onTapGesture { store.pendingScroll = id; FeedbackEngine.shared.tap() }
-        .onLongPressGesture { store.copyLevelSummary() }
+        .onTapGesture { store.pendingScroll = id }
+        .onLongPressGesture(minimumDuration: 0.5) {
+            if title == "KING" { levelMenu = store.ladder?.king }
+            else if title == "CALL" { levelMenu = store.ladder?.callWall }
+            else { store.copyLevelSummary() }
+        }
     }
 
     private func scrubBanner(_ strike: Double) -> some View {
@@ -331,12 +356,12 @@ struct StrikeRowView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(Fmt.cg(row.gex))
                         .font(Theme.mono(15, .bold))
-                        .foregroundStyle(isKing ? Theme.crimson : (isCall ? Theme.sky : (positive ? Theme.teal.opacity(0.85) : Theme.coral.opacity(0.9))))
+                        .foregroundStyle(isKing ? NG.crimson : (isCall ? NG.sky : (positive ? NG.posNum : NG.negNum)))
                     deltaLine(row.gexChange)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 1) {
-                    Text(Fmt.cg(row.da)).font(Theme.mono(13, .semibold)).foregroundStyle( (row.da ?? 0) < 0 ? Theme.coral.opacity(0.9) : Theme.teal.opacity(0.85))
+                    Text(Fmt.cg(row.da)).font(Theme.mono(13, .semibold)).foregroundStyle((row.da ?? 0) < 0 ? NG.negNum : NG.posNum)
                     deltaLine(row.daChange)
                 }
                 .frame(width: 100, alignment: .trailing)
@@ -418,10 +443,10 @@ struct StrikeRowView: View {
                     Text("NEW").font(Theme.sans(9, .heavy)).foregroundStyle(.white)
                         .padding(.horizontal, 4).padding(.vertical, 1)
                         .background(Theme.fresh, in: Capsule())
-                    Text(change.usdText).font(Theme.mono(11)).foregroundStyle(Theme.sky)
+                    Text(change.usdText).font(Theme.mono(11)).foregroundStyle(NG.newText)
                 }
             case .flip:
-                Text("⇄ flip \(change.usdText)").font(Theme.mono(11)).foregroundStyle(Theme.flip)
+                Text("⇄ flip \(change.usdText)").font(Theme.mono(11)).foregroundStyle(NG.flipAmber)
             case .up:
                 Text("\(change.pctText) \(change.usdText)").font(Theme.mono(11)).foregroundStyle(Theme.emerald)
             case .down:

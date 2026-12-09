@@ -151,7 +151,7 @@ final class TerminalStore {
             demoMode = defaults.bool(forKey: "demoMode")
         }
         if let raw = defaults.string(forKey: "demoTape"), let tape = DemoTape(rawValue: raw) { demoTape = tape }
-        if let raw = defaults.string(forKey: "barScale"), let scale = BarScale(rawValue: raw) { barScale = scale }
+        if let raw = defaults.string(forKey: "ng.barScale"), let scale = BarScale(rawValue: raw) { barScale = scale }
         if let saved = defaults.stringArray(forKey: "symbols"), !saved.isEmpty { symbols = saved }
         symbol = defaults.string(forKey: "symbol") ?? "SPY"
         muted = defaults.bool(forKey: "muted")
@@ -202,7 +202,7 @@ final class TerminalStore {
 
     func setScale(_ scale: BarScale) {
         barScale = scale
-        UserDefaults.standard.set(scale.rawValue, forKey: "barScale")
+        UserDefaults.standard.set(scale.rawValue, forKey: "ng.barScale")
     }
 
     func setMuted(_ on: Bool) {
@@ -236,7 +236,6 @@ final class TerminalStore {
     func focus(_ id: String) {
         page = .dock(.gamma)
         pendingScroll = id
-        FeedbackEngine.shared.tap()
     }
 
     func scrubReplay(to index: Int) {
@@ -311,10 +310,17 @@ final class TerminalStore {
         let king = ladder?.king
         let call = ladder?.callWall
         let kingG = ladder?.rows.first { $0.strike == king }?.gex
-        let text = "\(symbol) 0DTE | Spot \(Fmt.px(displaySpot)) | Flip \(quotedFlip.primaryText) | Call Wall \(call.map { Fmt.px($0, 0) } ?? "—") | King \(king.map { Fmt.px($0, 0) } ?? "—") (\(Fmt.cg(kingG)))"
+        let flip = quotedFlip.primary.map { Fmt.px($0) } ?? "n/a"
+        let kingText: String
+        if let king, let kingG {
+            let millions = kingG / 1_000_000
+            kingText = String(format: "%@ (%.1fM)", Fmt.px(king, 0), millions).replacingOccurrences(of: "−", with: "-")
+        } else {
+            kingText = king.map { Fmt.px($0, 0) } ?? "—"
+        }
+        let text = "\(symbol) 0DTE | Spot \(Fmt.px(displaySpot)) | Flip \(flip) | Call Wall \(call.map { Fmt.px($0, 0) } ?? "—") | King \(kingText)"
         UIPasteboard.general.string = text
-        banner = "Copied level."
-        FeedbackEngine.shared.tap()
+        banner = "Copied \(symbol) 0DTE levels"
     }
 
     func gexSeries(strike: Double) -> [Double] {
@@ -556,7 +562,7 @@ final class TerminalStore {
         }
         quotedFlip = QuotedFlip.resolve(repriced: gmapMatches ? gmap?.levels?.flip : nil, cumulative: cap?.flip, chain: chain)
         emStraddle = nil
-        if gmapMatches, let straddle = gmap?.straddle, let spot, straddle > 0, straddle < spot * 0.05 {
+        if gmapMatches, let straddle = gmap?.straddle, let spot, ExpectedMove.isValid(straddle), straddle < spot * 0.2 {
             emStraddle = straddle
         }
         rebuildReplay(spot: spot)
@@ -585,8 +591,7 @@ final class TerminalStore {
                     let million = index < col.g.count ? col.g[index] : nil
                     chart.append(.row(k: strike, gex: million.map { $0 * 1_000_000 }))
                 }
-                let trailFlip = gmap?.trail.min(by: { abs(($0.t) - col.t) < abs(($1.t) - col.t) })?.flip
-                frames.append(ReplayFrame(capturedAt: col.t, spot: col.spot ?? cap.spot, flip: trailFlip, netGex: nil, netDa: nil, chart: chart, label: Fmt.etTime(col.t)))
+                frames.append(ReplayFrame(capturedAt: col.t, spot: col.spot ?? cap.spot, flip: nil, netGex: nil, netDa: nil, chart: chart, label: Fmt.etTime(col.t)))
             }
         }
         if let cap {
@@ -607,7 +612,7 @@ final class TerminalStore {
             sourceFlip = frame.flip
         } else {
             sourceCap = cap
-            sourceFlip = gmapMatches ? gmap?.levels?.flip : cap?.flip
+            sourceFlip = gmapMatches ? gmap?.levels?.flip : nil
         }
         guard let sourceCap, let spot else {
             ladder = nil
@@ -628,7 +633,7 @@ final class TerminalStore {
             now: millisNow(),
             iv: close == nil ? nil : iv,
             em: em,
-            rangePct: 0.04,
+            rangePct: 0.0175,
             baseline: viewingHistory ? nil : baseline(),
             flip: sourceFlip)
         let call = sourceCap.levels?.zeroDte?.callWall?.strike ?? sourceCap.levels?.all?.callWall?.strike ?? built.rows.first { $0.badges.contains(.ceiling) }?.strike

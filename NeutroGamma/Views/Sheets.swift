@@ -74,7 +74,9 @@ struct StrikeInspectSheet: View {
     private var quoteTable: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("\(Fmt.px(strike, 0))C / \(Fmt.px(strike, 0))P").font(Theme.sans(11, .bold)).foregroundStyle(Theme.text3)
-            Text("Bid, ask, mid, IV, delta, vanna, charm and volume are not on the Vercel feed. Tradier stays on the box. Open interest is the capture's call and put OI.")
+            Text("Bid —  Ask —  Mid —  IV —  Delta —  Gamma —  Theta —  Volume —")
+                .font(Theme.mono(12)).foregroundStyle(Theme.text2)
+            Text("Per-strike quotes are not on this feed yet. Open interest is the capture's call and put OI. Vanna and charm are not in this phase.")
                 .font(Theme.sans(12)).foregroundStyle(Theme.text2)
         }
     }
@@ -107,7 +109,9 @@ struct RiskRewardSheet: View {
         NavigationStack {
             Form {
                 Section("Strike \(Fmt.px(strike, 0))") {
-                    Text("Bid and ask are not in this feed, so entry is blank. This sheet does not send an order.")
+                    Text("Bid —   Ask —   Mid —")
+                        .font(Theme.mono(13))
+                    Text("Quotes stay blank until the feed has per-strike bid and ask. This sheet does not send an order.")
                         .font(Theme.sans(13))
                     labeled("Entry premium", $entry)
                     labeled("Target premium", $target)
@@ -166,7 +170,8 @@ struct SettingsView: View {
                     Picker("Scale", selection: Binding(get: { store.barScale }, set: { store.setScale($0) })) {
                         ForEach(BarScale.allCases) { scale in Text(scale.title).tag(scale) }
                     }
-                    Text("Linear is |GEX| / max. Sqrt lifts the smaller strikes.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
+                    Text("Linear is |GEX| / max. Sqrt lifts the smaller strikes. Saved as ng.barScale.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
+                    LabeledContent("Change baseline", value: "5 min")
                 }
                 Section("Feedback") {
                     Toggle("Mute audio", isOn: Binding(get: { store.muted }, set: { store.setMuted($0) }))

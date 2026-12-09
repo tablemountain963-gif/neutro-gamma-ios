@@ -95,7 +95,6 @@ struct LiveMapView: View {
                 .chartXAxis(.hidden)
                 .chartYAxis(.hidden)
                 .frame(height: 112)
-                .onChange(of: scrub) { _, _ in FeedbackEngine.shared.scrub() }
                 HStack {
                     Text(Fmt.etTime(points.first?.t)).font(Theme.mono(10)).foregroundStyle(Theme.text3)
                     Spacer()
@@ -131,7 +130,7 @@ struct LiveMapView: View {
         return LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
             tile("NET GEX", Fmt.money(net), (net ?? 0) >= 0 ? Theme.teal : Theme.crimson, "0DTE sum", nil)
             tile("NET DAG", Fmt.money(dag), (dag ?? 0) >= 0 ? Theme.teal : Theme.crimson, "delta-adjusted", nil)
-            tile("FLIP", store.quotedFlip.primaryText, Theme.text1, store.quotedFlip.primaryIsRepriced ? "re-priced ladder" : "cumulative fallback", "flip")
+            tile("FLIP", store.quotedFlip.primaryText, Theme.text1, "re-priced · cumulative flip: \(store.quotedFlip.cumulativeText)", "flip")
             tile("KING", store.ladder?.king.map { Fmt.px($0, 0) } ?? "—", Theme.amber, kingSubtitle, store.ladder?.king.map { "k\($0)" })
         }
     }
