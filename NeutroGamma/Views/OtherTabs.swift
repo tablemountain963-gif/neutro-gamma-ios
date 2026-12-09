@@ -247,19 +247,12 @@ struct ModuleView: View {
     }
 
     private var researchCard: some View {
-        let root = store.payload("research")
-        let days = root?["n_days"]?.doubleValue
-        let findings = root?["findings"]?.arrayValue?.compactMap(\.stringValue).map(DeskWords.clean) ?? []
-        return VStack(alignment: .leading, spacing: 8) {
-            EmptyDesk(
-                title: "Research library",
-                message: days.map { "\($0.formatted(.number.precision(.fractionLength(0)))) sessions are on file. Live scores for the day start at the 9:30 AM ET open." }
-                    ?? "The research library publishes after the close. Live scores start at the next 9:30 AM ET open."
-            )
-            ForEach(Array(findings.prefix(3).enumerated()), id: \.offset) { _, line in
-                Text(line).font(Theme.sans(13)).foregroundStyle(Theme.text2)
-            }
-        }
+        let days = store.payload("research")?["n_days"]?.doubleValue
+        return EmptyDesk(
+            title: "Research library",
+            message: days.map { "\($0.formatted(.number.precision(.fractionLength(0)))) sessions are on file. Live scores for the day start at the 9:30 AM ET open." }
+                ?? "The research library publishes after the close. Live scores start at the next 9:30 AM ET open."
+        )
     }
 
     private var beliefCard: some View {
