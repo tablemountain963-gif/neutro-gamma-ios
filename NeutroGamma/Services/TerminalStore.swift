@@ -106,6 +106,7 @@ final class TerminalStore {
     var replay: [ReplayFrame] = []
     var replayIndex: Int = 0
     var emStraddle: Double?
+    var emIsExample = false
     var sessionHigh: Double?
     var sessionLow: Double?
     var dashboardPrior: Double?
@@ -562,7 +563,11 @@ final class TerminalStore {
         }
         quotedFlip = QuotedFlip.resolve(repriced: gmapMatches ? gmap?.levels?.flip : nil, cumulative: cap?.flip, chain: chain)
         emStraddle = nil
-        if gmapMatches, let straddle = gmap?.straddle, let spot, ExpectedMove.isValid(straddle), straddle < spot * 0.2 {
+        emIsExample = false
+        if demoMode {
+            emStraddle = ExpectedMove.exampleStraddle
+            emIsExample = true
+        } else if gmapMatches, let straddle = gmap?.straddle, let spot, ExpectedMove.isValid(straddle), straddle < spot * 0.2 {
             emStraddle = straddle
         }
         rebuildReplay(spot: spot)

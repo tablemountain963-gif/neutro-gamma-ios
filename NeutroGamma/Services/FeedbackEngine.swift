@@ -33,11 +33,6 @@ final class FeedbackEngine {
         gen.impactOccurred(intensity: 0.45)
     }
 
-    func tap() {
-        guard hapticsEnabled else { return }
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-    }
-
     func flowEvent() {
         guard hapticsEnabled else { return }
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()

@@ -111,18 +111,16 @@ struct RiskRewardSheet: View {
                 Section("Strike \(Fmt.px(strike, 0))") {
                     Text("Bid —   Ask —   Mid —")
                         .font(Theme.mono(13))
-                    Text("Quotes stay blank until the feed has per-strike bid and ask. This sheet does not send an order.")
+                    Text("Entry, stop and target start blank. Bid and ask stay — until the feed has per-strike quotes. This sheet does not send an order.")
                         .font(Theme.sans(13))
                     labeled("Entry premium", $entry)
                     labeled("Target premium", $target)
                     labeled("Stop premium", $stop)
                 }
-                if let math = result {
-                    Section("R multiple") {
-                        LabeledContent("Reward", value: String(format: "%.2f", math.reward))
-                        LabeledContent("Risk", value: String(format: "%.2f", math.risk))
-                        LabeledContent("R", value: math.risk > 0 ? String(format: "%.2f R", math.reward / math.risk) : "—")
-                    }
+                Section("R multiple") {
+                    LabeledContent("Reward", value: result.map { String(format: "%.2f", $0.reward) } ?? "—")
+                    LabeledContent("Risk", value: result.map { String(format: "%.2f", $0.risk) } ?? "—")
+                    LabeledContent("R", value: result.flatMap { $0.risk > 0 ? String(format: "%.2f R", $0.reward / $0.risk) : nil } ?? "—")
                 }
             }
             .scrollContentBackground(.hidden)

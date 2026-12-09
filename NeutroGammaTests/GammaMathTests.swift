@@ -103,7 +103,9 @@ final class GammaMathTests: XCTestCase {
         XCTAssertNil(fallback.primary)
         XCTAssertEqual(fallback.cumulativeText, Fmt.px(719.03))
         XCTAssertFalse(fallback.primaryIsRepriced)
-        XCTAssertEqual(ExpectedMove.chip(5.8), "EM ±$5.80")
+        XCTAssertEqual(ExpectedMove.chip(7.90), "EM ±$7.90")
+        XCTAssertEqual(ExpectedMove.chip(ExpectedMove.exampleStraddle, example: true), "EM ±$7.90 EXAMPLE")
+        XCTAssertEqual(ExpectedMove.exampleStraddle, 7.90)
         XCTAssertFalse(ExpectedMove.isValid(0))
         XCTAssertFalse(ExpectedMove.isValid(nil))
     }

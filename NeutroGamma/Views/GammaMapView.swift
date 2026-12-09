@@ -94,7 +94,13 @@ struct GammaMapView: View {
             Text("DAG · Δ").frame(width: 88, alignment: .trailing)
             Text("TOUCH").frame(width: 48, alignment: .trailing)
             if let em = store.emStraddle {
-                Text(ExpectedMove.chip(em)).font(Theme.mono(8, .heavy)).foregroundStyle(NG.em).lineLimit(1)
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(ExpectedMove.chip(em, example: store.emIsExample)).font(Theme.mono(8, .heavy)).foregroundStyle(NG.em).lineLimit(1)
+                    if store.emIsExample {
+                        Text("3:59 PM 722C+722P").font(Theme.mono(7, .semibold)).foregroundStyle(NG.em.opacity(0.8)).lineLimit(1)
+                    }
+                }
+                .accessibilityLabel(store.emIsExample ? "\(ExpectedMove.chip(em, example: true)), \(ExpectedMove.exampleSource)" : ExpectedMove.chip(em))
             }
         }
         .font(Theme.sans(9.5, .bold))
@@ -238,7 +244,7 @@ struct GammaMapView: View {
             .frame(height: 24)
         case .em(let level, let name):
             HStack {
-                Text("\(name) \(Fmt.px(level))")
+                Text("\(name) \(Fmt.px(level))\(store.emIsExample ? " EXAMPLE" : "")")
                     .font(Theme.mono(10, .bold))
                     .foregroundStyle(NG.em)
                     .padding(.horizontal, 8)

@@ -188,11 +188,18 @@ enum SessionPhase: String, Equatable {
 }
 
 enum ExpectedMove {
+    /// 3:59 PM ET 722C mid + 722P mid. Example only. Not a live quote.
+    static let exampleStraddle = 7.90
+    static let exampleSource = "EXAMPLE · 3:59 PM ET 722C+722P"
+
     static func isValid(_ value: Double?) -> Bool {
         guard let value, value.isFinite, value > 0 else { return false }
         return true
     }
-    static func chip(_ straddle: Double) -> String { String(format: "EM ±$%.2f", straddle) }
+    static func chip(_ straddle: Double, example: Bool = false) -> String {
+        let money = String(format: "EM ±$%.2f", straddle)
+        return example ? "\(money) EXAMPLE" : money
+    }
 }
 
 struct PollPlan: Equatable {
