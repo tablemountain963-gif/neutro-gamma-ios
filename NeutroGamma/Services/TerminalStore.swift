@@ -141,19 +141,22 @@ final class TerminalStore {
     private var serverTs: Millis?
 
     init() {
-        if UserDefaults.standard.object(forKey: "demoMode") != nil {
-            demoMode = UserDefaults.standard.bool(forKey: "demoMode")
-        }
-        if let raw = UserDefaults.standard.string(forKey: "demoTape"), let tape = DemoTape(rawValue: raw) { demoTape = tape }
-        if let raw = UserDefaults.standard.string(forKey: "barScale"), let scale = BarScale(rawValue: raw) { barScale = scale }
-        if let raw = UserDefaults.standard.string(forKey: "baseURL"), raw.hasPrefix("https://") { baseURL = raw }
-        if let saved = UserDefaults.standard.stringArray(forKey: "symbols"), !saved.isEmpty { symbols = saved }
-        symbol = UserDefaults.standard.string(forKey: "symbol") ?? "SPY"
-        muted = UserDefaults.standard.bool(forKey: "muted")
-        haptics = UserDefaults.standard.object(forKey: "haptics") as? Bool ?? true
-        distanceMode = UserDefaults.standard.bool(forKey: "distanceMode")
-        let url = URL(string: baseURL) ?? URL(string: "https://neutro-gamma.vercel.app")!
+        let defaults = UserDefaults.standard
+        let storedURL = defaults.string(forKey: "baseURL")
+        let resolvedURL = (storedURL?.hasPrefix("https://") == true) ? storedURL! : "https://neutro-gamma.vercel.app"
+        let url = URL(string: resolvedURL) ?? URL(string: "https://neutro-gamma.vercel.app")!
         client = NetworkClient(config: NeutroConfig(baseURL: url))
+        baseURL = resolvedURL
+        if defaults.object(forKey: "demoMode") != nil {
+            demoMode = defaults.bool(forKey: "demoMode")
+        }
+        if let raw = defaults.string(forKey: "demoTape"), let tape = DemoTape(rawValue: raw) { demoTape = tape }
+        if let raw = defaults.string(forKey: "barScale"), let scale = BarScale(rawValue: raw) { barScale = scale }
+        if let saved = defaults.stringArray(forKey: "symbols"), !saved.isEmpty { symbols = saved }
+        symbol = defaults.string(forKey: "symbol") ?? "SPY"
+        muted = defaults.bool(forKey: "muted")
+        haptics = defaults.object(forKey: "haptics") as? Bool ?? true
+        distanceMode = defaults.bool(forKey: "distanceMode")
         FeedbackEngine.shared.isMuted = muted
         FeedbackEngine.shared.hapticsEnabled = haptics
         if demoMode { loadDemo() }
