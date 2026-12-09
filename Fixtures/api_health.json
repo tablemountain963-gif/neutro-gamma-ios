@@ -1,0 +1,11 @@
+{
+ "ok": true,
+ "configured": {
+  "password": true,
+  "auth_secret": true,
+  "ingest_secret": true,
+  "itm_key": true,
+  "store": "redis",
+  "redis": true
+ }
+}

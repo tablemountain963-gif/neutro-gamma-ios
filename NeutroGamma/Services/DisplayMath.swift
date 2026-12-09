@@ -1,0 +1,197 @@
+import Foundation
+
+enum GEXUnits {
+    /// levels.py:3-5. Dollars of dealer hedging per $1 of underlying move.
+    static let caption = "Dealer hedging $ per $1 move · calls + · puts −"
+}
+
+enum BarScale: String, CaseIterable, Identifiable, Codable {
+    case linear, sqrt
+    var id: String { rawValue }
+    var title: String { self == .linear ? "Linear" : "Sqrt" }
+
+    func fraction(absValue: Double, maxAbs: Double) -> Double {
+        guard maxAbs > 0, absValue > 0 else { return 0 }
+        switch self {
+        case .linear: return min(1, absValue / maxAbs)
+        case .sqrt: return min(1, (absValue.squareRoot() / maxAbs.squareRoot()))
+        }
+    }
+}
+
+enum GammaAggregates {
+    /// Net GEX is the sum of 0DTE per-strike gex (itm.ts:94-98, gscope.py:119).
+    public static func netGex(_ rows: [GammaMath.KV]) -> Double { rows.reduce(0) { $0 + $1.v } }
+    /// Net DAG is the sum of 0DTE delta-adjusted gamma. There is no DEX.
+    public static func netDag(_ rows: [GammaMath.KV]) -> Double { rows.reduce(0) { $0 + $1.v } }
+
+    /// Call wall = largest positive GEX within ±5% of spot. Put wall = most negative within ±5%.
+    public static func walls(_ rows: [GammaMath.KV], spot: Double, pct: Double = 0.05) -> (call: Double?, put: Double?) {
+        guard spot != 0 else { return (nil, nil) }
+        let band = rows.filter { abs($0.k / spot - 1) <= pct }
+        let call = band.filter { $0.v > 0 }.max(by: { $0.v < $1.v })?.k
+        let put = band.filter { $0.v < 0 }.min(by: { $0.v < $1.v })?.k
+        return (call, put)
+    }
+}
+
+/// One Flip on screen: the ladder re-priced flip, else the cumulative crossing.
+struct QuotedFlip: Equatable {
+    static let primaryLabel = "Flip"
+    static let cumulativeLabel = "Cumulative flip"
+    static let chainLabel = "Zero γ (chain)"
+
+    var primary: Double?
+    var primaryIsRepriced: Bool
+    var cumulative: Double?
+    var chain: Double?
+
+    static func resolve(repriced: Double?, cumulative: Double?, chain: Double?) -> QuotedFlip {
+        QuotedFlip(primary: repriced ?? cumulative, primaryIsRepriced: repriced != nil, cumulative: cumulative, chain: chain)
+    }
+
+    var cumulativeText: String { cumulative.map { Fmt.px($0) } ?? "none" }
+    var chainText: String { chain.map { Fmt.px($0) } ?? "—" }
+    var primaryText: String { primary.map { Fmt.px($0) } ?? "none" }
+}
+
+enum DayChangeTrust: Equatable { case tradier, unverified }
+
+struct DayChange: Equatable {
+    var points: Double?
+    var percent: Double?
+    var trust: DayChangeTrust
+    var note: String
+
+    var headline: String {
+        switch trust {
+        case .tradier:
+            guard let points else { return "—" }
+            let pct = percent.map { " (" + Fmt.sgn($0 * 100) + "%)" } ?? ""
+            return Fmt.sgn(points) + pct
+        case .unverified:
+            if let points { return Fmt.sgn(points) + " unverified" }
+            return "Unverified"
+        }
+    }
+
+    /// Tradier prevClose wins. `prior_close_spot` is never read: ITM's value was 728.08 on 2026-12-08 against a ~721.05 close.
+    static func resolve(spot: Double?, quotedChange: Double?, raw: Data?) -> DayChange {
+        if let spot, let prev = tradierPrevClose(in: raw), prev > 0, abs(prev - spot) / spot < 0.15 {
+            let pts = spot - prev
+            return DayChange(points: pts, percent: pts / prev, trust: .tradier, note: "vs Tradier prev close")
+        }
+        if quotedChange != nil {
+            return DayChange(points: quotedChange, percent: nil, trust: .unverified,
+                             note: "Not Tradier prev close. ITM prior_close_spot is ignored.")
+        }
+        return DayChange(points: nil, percent: nil, trust: .unverified,
+                         note: "Day change unverified. ITM prior close is not used.")
+    }
+
+    static func tradierPrevClose(in data: Data?) -> Double? {
+        guard let data, let obj = try? JSONSerialization.jsonObject(with: data) else { return nil }
+        return walk(obj)
+    }
+
+    private static let keys: Set<String> = ["prevClose", "prev_close", "tradierPrevClose", "tradier_prev_close"]
+
+    private static func walk(_ any: Any) -> Double? {
+        if let dict = any as? [String: Any] {
+            for (key, value) in dict where keys.contains(key) {
+                if let n = value as? Double { return n }
+                if let n = value as? Int { return Double(n) }
+            }
+            for value in dict.values {
+                if let found = walk(value) { return found }
+            }
+        } else if let list = any as? [Any] {
+            for value in list {
+                if let found = walk(value) { return found }
+            }
+        }
+        return nil
+    }
+}
+
+enum MapAvailability: Equatable {
+    case ready
+    case overnightMissingMap
+    case empty
+
+    /// A stored overnight record can omit `z` and `gamma_scope`. An empty chart is that case, not a zero book.
+    static func of(chartCount: Int, gammaScope: String?, overnightOn: Bool) -> MapAvailability {
+        if chartCount > 0 { return .ready }
+        if overnightOn || gammaScope == nil { return .overnightMissingMap }
+        return .empty
+    }
+}
+
+enum SessionPhase: String, Equatable {
+    case openDrive = "OPEN DRIVE"
+    case midday = "MIDDAY CHOP"
+    case gammaAccel = "GAMMA ACCEL"
+    case power = "POWER HOUR / PINNING"
+    case pre = "PRE-MARKET"
+    case after = "AFTER HOURS"
+    case overnight = "OVERNIGHT"
+    case closed = "CLOSED"
+
+    static func resolve(date: Date, overnightOn: Bool) -> SessionPhase {
+        if overnightOn { return .overnight }
+        switch MarketCalendar.sessionOf(date) {
+        case .closed: return .closed
+        case .pre: return .pre
+        case .ah: return .after
+        case .rth:
+            let hm = MarketCalendar.etParts(date).hm
+            if hm < 1030 { return .openDrive }
+            if hm < 1400 { return .midday }
+            if hm < 1500 { return .gammaAccel }
+            return .power
+        }
+    }
+}
+
+struct PollPlan: Equatable {
+    var tick: TimeInterval
+    var gmap: TimeInterval
+    var store: TimeInterval
+    var leader: TimeInterval
+
+    /// Foreground only. Live tabs poll /api/tick every 2s inside the dash window; other tabs stay at 8s or slower.
+    static func make(date: Date, liveTab: Bool, gammaTab: Bool, session: SessionCode) -> PollPlan {
+        let dash = MarketScheduler.isDashWindow(date)
+        let tick: TimeInterval
+        if liveTab && dash { tick = PollPolicy.tick }
+        else if liveTab { tick = PollPolicy.tickOffHours }
+        else if dash { tick = 8 }
+        else { tick = PollPolicy.tickOffHours }
+        let gmap: TimeInterval = (gammaTab && dash) ? PollPolicy.gmapLive : 300
+        let store = PollPolicy.store(rthSeconds: 30, offSeconds: 300, session: session)
+        return PollPlan(tick: tick, gmap: gmap, store: store, leader: PollPolicy.leader)
+    }
+}
+
+enum MarketScheduler {
+    public static func isDashWindow(_ date: Date) -> Bool {
+        let p = MarketCalendar.etParts(date)
+        if p.weekday == 1 || p.weekday == 7 || MarketCalendar.holidays.contains(p.date) { return false }
+        return p.hm >= 700 && p.hm < 1700
+    }
+
+    /// min(base · 2^failures, 30s). Zero failures keeps the base cadence.
+    public static func backoff(base: TimeInterval, failures: Int) -> TimeInterval {
+        guard failures > 0 else { return base }
+        return min(30, base * pow(2.0, Double(failures)))
+    }
+}
+
+enum FeedWatchdog {
+    public static let staleAfterSeconds = 15
+    public static func isStale(ageSeconds: Int?, session: SessionCode) -> Bool {
+        guard session == .rth else { return false }
+        guard let ageSeconds else { return true }
+        return ageSeconds > staleAfterSeconds
+    }
+}

@@ -1,0 +1,226 @@
+import Charts
+import SwiftUI
+
+struct LiveMapView: View {
+    @Environment(TerminalStore.self) private var store
+    @State private var scrub: Date?
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 10) {
+                hero
+                bento
+                levels
+                positions
+                if !store.footnote.isEmpty {
+                    Text(store.footnote).font(Theme.sans(12)).foregroundStyle(Theme.text3)
+                }
+                Text(GEXUnits.caption).font(Theme.sans(11)).foregroundStyle(Theme.text3)
+            }
+            .padding(14)
+            .padding(.bottom, 12)
+        }
+        .refreshable { await store.forceRefresh() }
+    }
+
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("\(store.symbol) · 0DTE").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
+                Spacer()
+                Text(store.captureLabel).font(Theme.mono(11)).foregroundStyle(Theme.text3)
+            }
+            Text(Fmt.px(store.displaySpot))
+                .font(Theme.mono(52, .semibold))
+                .foregroundStyle(Theme.text1)
+                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(store.dayChange.headline)
+                    .font(Theme.mono(15, .semibold))
+                    .foregroundStyle(changeColor)
+                Text(store.dayChange.note)
+                    .font(Theme.sans(12))
+                    .foregroundStyle(Theme.text3)
+                    .lineLimit(2)
+            }
+            if let high = store.sessionHigh, let low = store.sessionLow {
+                Text("H \(Fmt.px(high)) · L \(Fmt.px(low))")
+                    .font(Theme.mono(12))
+                    .foregroundStyle(Theme.text2)
+            }
+            regime
+            spark
+        }
+        .padding(16)
+        .card()
+    }
+
+    private var changeColor: Color {
+        guard store.dayChange.trust == .tradier, let points = store.dayChange.points else { return Theme.text2 }
+        return points >= 0 ? Theme.teal : Theme.coral
+    }
+
+    private var regime: some View {
+        let negative = store.summary?.regime != .positive
+        return HStack(alignment: .top, spacing: 8) {
+            Text(negative ? "▼ NEGATIVE GAMMA" : "▲ POSITIVE GAMMA")
+                .font(Theme.sans(11, .bold))
+                .foregroundStyle(negative ? Theme.crimson : Theme.teal)
+            Text(store.summary?.playbook ?? "")
+                .font(Theme.sans(12.5))
+                .foregroundStyle(Theme.text2)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background((negative ? Theme.crimson : Theme.teal).opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke((negative ? Theme.crimson : Theme.teal).opacity(0.28), lineWidth: 0.5))
+    }
+
+    private var spark: some View {
+        let points = sparkPoints
+        return VStack(alignment: .leading, spacing: 4) {
+            if points.count > 1 {
+                Chart {
+                    ForEach(points, id: \.t) { point in
+                        LineMark(x: .value("Time", point.date), y: .value("Price", point.close))
+                            .interpolationMethod(.linear)
+                            .foregroundStyle(sessionUp ? Theme.teal : Theme.coral)
+                        AreaMark(x: .value("Time", point.date), y: .value("Price", point.close))
+                            .interpolationMethod(.linear)
+                            .foregroundStyle(.linearGradient(colors: [(sessionUp ? Theme.teal : Theme.coral).opacity(0.28), .clear], startPoint: .top, endPoint: .bottom))
+                    }
+                }
+                .chartXSelection(value: $scrub)
+                .chartXAxis(.hidden)
+                .chartYAxis(.hidden)
+                .frame(height: 112)
+                .onChange(of: scrub) { _, _ in FeedbackEngine.shared.scrub() }
+                HStack {
+                    Text(Fmt.etTime(points.first?.t)).font(Theme.mono(10)).foregroundStyle(Theme.text3)
+                    Spacer()
+                    if let scrub, let point = points.min(by: { abs($0.date.timeIntervalSince(scrub)) < abs($1.date.timeIntervalSince(scrub)) }) {
+                        Text("\(Fmt.px(point.close)) · \(Fmt.etTime(point.t))").font(Theme.mono(11)).foregroundStyle(Theme.text1)
+                    } else {
+                        Text("vs session open").font(Theme.sans(11)).foregroundStyle(Theme.text3)
+                    }
+                    Spacer()
+                    Text(Fmt.etTime(points.last?.t)).font(Theme.mono(10)).foregroundStyle(Theme.text3)
+                }
+            } else {
+                Text("No session bars match this snapshot.").font(Theme.sans(12)).foregroundStyle(Theme.text3).frame(height: 48, alignment: .leading)
+            }
+        }
+    }
+
+    private var sessionUp: Bool {
+        guard let first = sparkPoints.first?.close, let last = sparkPoints.last?.close else { return true }
+        return last >= first
+    }
+
+    private var sparkPoints: [SparkPoint] {
+        let bars = store.bars?.bars ?? []
+        guard bars.count > 1, let spot = store.displaySpot, let last = bars.last?.c, abs(last - spot) / spot < 0.01 else { return [] }
+        let step = max(1, bars.count / 180)
+        return stride(from: 0, to: bars.count, by: step).map { bars[$0] }.map { SparkPoint(t: $0.t, close: $0.c) }
+    }
+
+    private var bento: some View {
+        let net = store.cap?.netGex
+        let dag = store.cap?.netDa
+        return LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+            tile("NET GEX", Fmt.money(net), (net ?? 0) >= 0 ? Theme.teal : Theme.crimson, "0DTE sum", nil)
+            tile("NET DAG", Fmt.money(dag), (dag ?? 0) >= 0 ? Theme.teal : Theme.crimson, "delta-adjusted", nil)
+            tile("FLIP", store.quotedFlip.primaryText, Theme.text1, store.quotedFlip.primaryIsRepriced ? "re-priced ladder" : "cumulative fallback", "flip")
+            tile("KING", store.ladder?.king.map { Fmt.px($0, 0) } ?? "—", Theme.amber, kingSubtitle, store.ladder?.king.map { "k\($0)" })
+        }
+    }
+
+    private var kingSubtitle: String {
+        guard let king = store.ladder?.king, let spot = store.displaySpot else { return "±4% of spot" }
+        let gex = store.ladder?.rows.first { $0.strike == king }?.gex
+        return "\(Fmt.cg(gex)) · \(Fmt.sgn(king - spot)) pts"
+    }
+
+    private func tile(_ title: String, _ value: String, _ color: Color, _ subtitle: String, _ scroll: String?) -> some View {
+        Button {
+            if let scroll { store.focus(scroll) }
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title).font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
+                Text(value).font(Theme.mono(22, .semibold)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
+                Text(subtitle).font(Theme.sans(12)).foregroundStyle(Theme.text2).lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .card(16)
+            .overlay(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 1).fill(color).frame(width: 3).padding(.vertical, 14)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var levels: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("LEVELS").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3).padding(.bottom, 8)
+            levelRow("Flip", store.quotedFlip.primaryText, store.quotedFlip.primary, "flip")
+            levelRow(QuotedFlip.cumulativeLabel, store.quotedFlip.cumulativeText, store.quotedFlip.cumulative, "flip")
+            levelRow(QuotedFlip.chainLabel, store.quotedFlip.chainText, store.quotedFlip.chain, nil)
+            levelRow("Call wall", store.ladder?.callWall.map { Fmt.px($0, 0) } ?? "—", store.ladder?.callWall, store.ladder?.callWall.map { "k\($0)" })
+            levelRow("King", store.ladder?.king.map { "\(Fmt.px($0, 0)) KF" } ?? "—", store.ladder?.king, store.ladder?.king.map { "k\($0)" })
+            levelRow("Put wall", store.ladder?.putWall.map { Fmt.px($0, 0) } ?? "—", store.ladder?.putWall, store.ladder?.putWall.map { "k\($0)" })
+        }
+        .padding(16)
+        .card()
+    }
+
+    private func levelRow(_ name: String, _ value: String, _ level: Double?, _ scroll: String?) -> some View {
+        Button { if let scroll { store.focus(scroll) } } label: {
+            HStack {
+                Text(name).font(Theme.sans(13)).foregroundStyle(Theme.text2).frame(width: 130, alignment: .leading)
+                Text(value).font(Theme.mono(14, .semibold)).foregroundStyle(Theme.text1)
+                Spacer()
+                if let level, let spot = store.displaySpot {
+                    Text("\(Fmt.sgn(level - spot)) pts").font(Theme.mono(12)).foregroundStyle(Theme.text3)
+                }
+            }
+            .padding(.vertical, 8)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var positions: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("OPEN POSITIONS").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
+                Spacer()
+                Text("PAPER").font(Theme.sans(10, .bold)).foregroundStyle(Theme.amber)
+                Text(store.positions.totalLabel).font(Theme.mono(13, .semibold)).foregroundStyle(Theme.text1)
+            }
+            if let label = store.tick?.overnight?.label {
+                Text(label).font(Theme.sans(12)).foregroundStyle(Theme.amber)
+            }
+            if store.positions.isFlat {
+                Text("flat").font(Theme.mono(14)).foregroundStyle(Theme.text2)
+            } else {
+                ForEach(store.positions.rows) { row in
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text("\(row.symbol) \(row.option ?? "")").font(Theme.mono(13, .semibold)).foregroundStyle(Theme.text1)
+                            Text(row.setup ?? "").font(Theme.sans(11)).foregroundStyle(Theme.text3)
+                        }
+                        Spacer()
+                        Text(Fmt.money(row.pnl)).font(Theme.mono(13, .semibold)).foregroundStyle((row.pnl ?? 0) >= 0 ? Theme.teal : Theme.coral)
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .card()
+    }
+}
+
+private extension SparkPoint {
+    var date: Date { Date(timeIntervalSince1970: Double(t) / 1000) }
+}

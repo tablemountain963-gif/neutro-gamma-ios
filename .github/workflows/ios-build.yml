@@ -1,0 +1,140 @@
+name: iOS unsigned build
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-unsigned-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          set -euo pipefail
+          ls /Applications | grep -i Xcode || true
+          SELECT="/Applications/Xcode.app"
+          LATEST="$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1 || true)"
+          if [ -n "$LATEST" ]; then SELECT="$LATEST"; fi
+          sudo xcode-select -s "$SELECT"
+          xcodebuild -version
+
+      - name: Cache XcodeGen and SwiftPM
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/bin/xcodegen
+            ~/Library/Caches/org.swift.swiftpm
+          key: xcodegen-2.44.1-${{ runner.os }}
+
+      - name: Generate the Xcode project
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
+          if [ ! -x "$HOME/.local/bin/xcodegen" ]; then
+            curl -fsSL -L -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.44.1/xcodegen.zip
+            rm -rf /tmp/xcodegen-src
+            unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen-src
+            BIN="$(find /tmp/xcodegen-src -type f -name xcodegen | head -1)"
+            cp "$BIN" "$HOME/.local/bin/xcodegen"
+            chmod +x "$HOME/.local/bin/xcodegen"
+          fi
+          export PATH="$HOME/.local/bin:$PATH"
+          xcodegen --version
+          xcodegen generate
+
+      - name: Unit tests
+        run: |
+          set -euo pipefail
+          UDID="$(python3 - << 'PY'
+          import json, subprocess, sys
+          raw = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"])
+          data = json.loads(raw)
+          best = None
+          for runtime, devices in data.get("devices", {}).items():
+              if "iOS" not in runtime:
+                  continue
+              version = runtime.rsplit("iOS-", 1)[-1].replace("-", ".")
+              parts = []
+              for piece in version.split("."):
+                  try:
+                      parts.append(int(piece))
+                  except ValueError:
+                      parts.append(0)
+              for device in devices:
+                  if not device.get("isAvailable") or "iPhone" not in device.get("name", ""):
+                      continue
+                  score = 3 if "Pro Max" in device["name"] else 1 if "Pro" in device["name"] else 0
+                  rank = (tuple(parts), score)
+                  if best is None or rank > best[0]:
+                      best = (rank, device["udid"], device["name"], version)
+          if best is None:
+              sys.exit("no iPhone simulator")
+          print(best[2], best[3], file=sys.stderr)
+          print(best[1])
+          PY
+          )"
+          xcodebuild test \
+            -project NeutroGamma.xcodeproj \
+            -scheme NeutroGamma \
+            -destination "id=${UDID}" \
+            -only-testing:NeutroGammaTests \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            COMPILER_INDEX_STORE_ENABLE=NO
+
+      - name: Archive unsigned Release
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project NeutroGamma.xcodeproj \
+            -scheme NeutroGamma \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/NeutroGamma.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            COMPILER_INDEX_STORE_ENABLE=NO
+          APP="$(find "$RUNNER_TEMP/NeutroGamma.xcarchive/Products" -name 'NeutroGamma.app' -type d | head -1)"
+          test -n "$APP"
+          test -d "$APP"
+          STAGE="$RUNNER_TEMP/ipa-root"
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE/Payload"
+          cp -R "$APP" "$STAGE/Payload/"
+          (cd "$STAGE" && zip -qry "$GITHUB_WORKSPACE/NeutroGamma-unsigned.ipa" Payload)
+          unzip -l NeutroGamma-unsigned.ipa | head -40
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NeutroGamma-unsigned
+          path: NeutroGamma-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Attach the IPA to a GitHub Release
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('unsigned-{0}', github.run_number) }}
+          name: Neutro Gamma unsigned ${{ github.ref_type == 'tag' && github.ref_name || github.run_number }}
+          prerelease: true
+          files: NeutroGamma-unsigned.ipa
+          body: |
+            Unsigned Neutro Gamma build for AltStore or Sideloadly.
+            A free Apple ID signature lasts 7 days. Re-sign the same IPA before it expires.

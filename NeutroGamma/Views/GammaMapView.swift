@@ -1,0 +1,420 @@
+import SwiftUI
+
+struct GammaMapView: View {
+    @Environment(TerminalStore.self) private var store
+    @State private var scrubStrike: Double?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            columnHeader
+            if store.ladder?.availability == .overnightMissingMap {
+                placeholder("This overnight payload has no 0DTE map. The stored record is missing z and gamma_scope, so the ladder stays empty.")
+            } else if (store.ladder?.rows.isEmpty ?? true) {
+                placeholder(store.footnote.isEmpty ? "Waiting for a 0DTE capture." : store.footnote)
+            } else {
+                ladder
+            }
+            if store.replay.count > 1 { replayBar }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if store.ladder?.availability == .ready {
+                Button { store.pendingScroll = "spot" } label: {
+                    Label("Snap to Spot", systemImage: "scope")
+                        .font(Theme.sans(12.5, .semibold))
+                        .padding(.horizontal, 12)
+                        .frame(height: 36)
+                        .foregroundStyle(Theme.sky)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .overlay(Capsule().stroke(Theme.sky.opacity(0.35), lineWidth: 0.5))
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, 16)
+                .padding(.bottom, store.replay.count > 1 ? 52 : 12)
+            }
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                keyPill("SPOT", spotValue, id: "spot", tint: .white)
+                keyPill("FLIP", store.quotedFlip.primaryText, id: "flip", tint: Theme.text1)
+                if let call = store.ladder?.callWall {
+                    keyPill("CALL", "\(Fmt.px(call, 0)) C", id: "k\(call)", tint: Theme.sky)
+                }
+                if let king = store.ladder?.king {
+                    keyPill("KING", "\(Fmt.px(king, 0)) KF", id: "k\(king)", tint: Theme.amber)
+                }
+            }
+            HStack {
+                Text(store.phase.rawValue).font(Theme.sans(10, .bold)).foregroundStyle(Theme.text3)
+                Spacer()
+                Text(store.captureLabel).font(Theme.mono(10)).foregroundStyle(Theme.text3)
+            }
+            if !store.footnote.isEmpty {
+                Text(store.footnote).font(Theme.sans(11)).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
+            }
+            if let scrubStrike { scrubBanner(scrubStrike) }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Theme.canvas.opacity(0.94))
+    }
+
+    private var spotValue: String {
+        let px = Fmt.px(store.displaySpot)
+        if store.dayChange.trust == .tradier { return px + " " + store.dayChange.headline }
+        return px
+    }
+
+    private var columnHeader: some View {
+        HStack(spacing: 0) {
+            Menu {
+                Button("ALL") { store.keyLevelsOnly = false }
+                Button("KEY") { store.keyLevelsOnly = true }
+                Button(store.distanceMode ? "RAW" : "Δ FROM SPOT") { store.setDistance(!store.distanceMode) }
+            } label: {
+                Text(store.keyLevelsOnly ? "KEY" : "ALL")
+                    .font(Theme.sans(10, .bold))
+                    .foregroundStyle(Theme.text1)
+                    .frame(width: 44, height: 22)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 6))
+            }
+            Text(store.distanceMode ? "Δ SPOT" : "STRIKE").frame(width: 52, alignment: .leading)
+            Text("NET GEX / Δ").frame(maxWidth: .infinity, alignment: .leading)
+            Text("FLOW / DAG Δ").frame(width: 96, alignment: .trailing)
+            Text("PROB").frame(width: 40, alignment: .trailing)
+        }
+        .font(Theme.sans(9.5, .bold))
+        .foregroundStyle(Theme.text3)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 6)
+    }
+
+    private var ladder: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 2) {
+                    ForEach(items) { item in
+                        row(item).id(item.id)
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.bottom, 24)
+                .coordinateSpace(name: "ladder")
+            }
+            .refreshable { await store.forceRefresh() }
+            .onAppear { proxy.scrollTo("spot", anchor: .center) }
+            .onChange(of: store.symbol) { _, _ in proxy.scrollTo("spot", anchor: .center) }
+            .onChange(of: store.pendingScroll) { _, id in
+                guard let id else { return }
+                withAnimation(.spring(duration: 0.25)) { proxy.scrollTo(id, anchor: .center) }
+                store.pendingScroll = nil
+            }
+            .gesture(scrubGesture)
+        }
+    }
+
+    private var replayBar: some View {
+        HStack(spacing: 8) {
+            Text(store.viewingHistory ? (store.activeFrame?.label ?? "Replay") : "NOW")
+                .font(Theme.mono(10, .bold))
+                .foregroundStyle(store.viewingHistory ? Theme.amber : Theme.emerald)
+                .frame(width: 78, alignment: .leading)
+            Slider(
+                value: Binding(get: { Double(store.replayIndex) }, set: { store.scrubReplay(to: Int($0.rounded())) }),
+                in: 0...Double(max(store.replay.count - 1, 0)),
+                step: 1
+            )
+            .tint(Theme.sky)
+            Button("Now") { store.scrubReplay(to: store.replay.count - 1) }
+                .font(Theme.sans(12, .semibold))
+                .foregroundStyle(Theme.sky)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+    }
+
+    private var items: [LadderItem] {
+        let rows = visibleRows
+        let spot = store.displaySpot ?? 0
+        let flip = store.quotedFlip.primary
+        let em = store.emStraddle
+        var output: [LadderItem] = []
+        var spotDone = false
+        var flipDone = flip == nil
+        var hiDone = em == nil
+        var loDone = em == nil
+        let hi = em.map { spot + $0 } ?? 0
+        let lo = em.map { spot - $0 } ?? 0
+        for row in rows {
+            if !flipDone, let flip, flip > row.strike {
+                output.append(.flip(flip)); flipDone = true
+            }
+            if !hiDone, hi > row.strike {
+                output.append(.em(hi, "1σ EM high")); hiDone = true
+            }
+            if !spotDone, spot > row.strike {
+                output.append(.spot(spot)); spotDone = true
+            }
+            if !loDone, lo > row.strike {
+                output.append(.em(lo, "1σ EM low")); loDone = true
+            }
+            output.append(.strike(row))
+        }
+        if !flipDone, let flip { output.append(.flip(flip)) }
+        if !spotDone { output.append(.spot(spot)) }
+        return output
+    }
+
+    private var visibleRows: [GammaStrikeRow] {
+        let rows = store.ladder?.rows ?? []
+        guard store.keyLevelsOnly else { return rows }
+        let sum = rows.reduce(0.0) { $0 + abs($1.gex ?? 0) }
+        let spot = store.displaySpot ?? 0
+        return rows.filter { row in
+            let magnitude = abs(row.gex ?? 0)
+            if magnitude >= 0.04 * max(sum, 1) { return true }
+            if !row.badges.isEmpty { return true }
+            if abs(row.strike - spot) <= 1.6 { return true }
+            if row.gexChange?.kind == .new || row.gexChange?.kind == .flip { return true }
+            if row.strike == store.ladder?.callWall || row.strike == store.ladder?.king { return true }
+            return false
+        }
+    }
+
+    private var maxAbs: Double {
+        max(visibleRows.map { abs($0.gex ?? 0) }.max() ?? 1, 1)
+    }
+
+    @ViewBuilder private func row(_ item: LadderItem) -> some View {
+        switch item {
+        case .spot(let spot):
+            ZStack(alignment: .leading) {
+                Rectangle().fill(Theme.sky).frame(height: 1.5).shadow(color: Theme.sky.opacity(0.9), radius: 4)
+                Text("▶ \(Fmt.px(spot))")
+                    .font(Theme.mono(12, .heavy))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Theme.sky, in: Capsule())
+                    .padding(.leading, 6)
+            }
+            .frame(height: 24)
+        case .flip(let flip):
+            ZStack(alignment: .leading) {
+                Rectangle().stroke(Theme.text3, style: StrokeStyle(lineWidth: 1, dash: [4, 4])).frame(height: 1)
+                Text("Flip \(Fmt.px(flip))")
+                    .font(Theme.mono(11.5, .semibold))
+                    .foregroundStyle(Theme.text1)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2)
+                    .background(Theme.card, in: Capsule())
+                    .overlay(Capsule().stroke(Theme.hair, lineWidth: 0.5))
+                    .padding(.leading, 6)
+            }
+            .frame(height: 24)
+        case .em(let level, let name):
+            HStack {
+                Text("\(name) \(Fmt.px(level))")
+                    .font(Theme.mono(10, .bold))
+                    .foregroundStyle(Theme.amber)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2)
+                    .background(Theme.amber.opacity(0.12), in: Capsule())
+                Spacer()
+            }
+            .frame(height: 20)
+        case .strike(let row):
+            StrikeRowView(row: row, maxAbs: maxAbs, scrubbed: scrubStrike == row.strike)
+                .onTapGesture {
+                    scrubStrike = nil
+                    store.inspectedStrike = row.strike
+                    FeedbackEngine.shared.tap()
+                }
+        }
+    }
+
+    private func keyPill(_ title: String, _ value: String, id: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title).font(Theme.sans(9, .bold)).tracking(0.6).foregroundStyle(Theme.text3)
+            Text(value).font(Theme.mono(12, .semibold)).foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hair, lineWidth: 0.5))
+        .onTapGesture { store.pendingScroll = id; FeedbackEngine.shared.tap() }
+        .onLongPressGesture { store.copyLevelSummary() }
+    }
+
+    private func scrubBanner(_ strike: Double) -> some View {
+        let spot = store.displaySpot ?? 0
+        let delta = strike - spot
+        let pct = spot == 0 ? 0 : delta / spot * 100
+        let name = strike == store.ladder?.king ? " KF" : (strike == store.ladder?.callWall ? " C" : "")
+        return Text("\(Fmt.sgn(delta)) pts / \(Fmt.sgn(pct))% to \(Fmt.px(strike, 0))\(name)")
+            .font(Theme.mono(11.5, .semibold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.hair, lineWidth: 0.5))
+    }
+
+    private var scrubGesture: some Gesture {
+        LongPressGesture(minimumDuration: 0.35)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("ladder")))
+            .onChanged { value in
+                guard case .second(true, let drag) = value, let drag else { return }
+                let rows = visibleRows
+                guard !rows.isEmpty else { return }
+                let height: CGFloat = 52
+                let index = min(rows.count - 1, max(0, Int(drag.location.y / height)))
+                let strike = rows[index].strike
+                if scrubStrike != strike {
+                    scrubStrike = strike
+                    FeedbackEngine.shared.scrub()
+                }
+            }
+            .onEnded { _ in scrubStrike = nil }
+    }
+
+    private func placeholder(_ text: String) -> some View {
+        VStack(spacing: 10) {
+            Text(text).font(Theme.sans(14)).foregroundStyle(Theme.text2).multilineTextAlignment(.center)
+            Text(GEXUnits.caption).font(Theme.sans(11)).foregroundStyle(Theme.text3).multilineTextAlignment(.center)
+        }
+        .padding(28)
+        .frame(maxHeight: .infinity)
+    }
+}
+
+enum LadderItem: Identifiable {
+    case strike(GammaStrikeRow)
+    case spot(Double)
+    case flip(Double)
+    case em(Double, String)
+
+    var id: String {
+        switch self {
+        case .strike(let row): return "k\(row.strike)"
+        case .spot: return "spot"
+        case .flip: return "flip"
+        case .em(_, let name): return name
+        }
+    }
+}
+
+struct StrikeRowView: View {
+    @Environment(TerminalStore.self) private var store
+    var row: GammaStrikeRow
+    var maxAbs: Double
+    var scrubbed: Bool
+
+    var body: some View {
+        let gex = row.gex ?? 0
+        let positive = gex >= 0
+        let fraction = store.barScale.fraction(absValue: abs(gex), maxAbs: maxAbs)
+        let alpha = positive ? 0.15 + 0.13 * fraction : 0.15 + 0.17 * fraction
+        let isKing = row.badges.contains(.king)
+        let isCall = row.strike == store.ladder?.callWall || row.badges.contains(.ceiling)
+        ZStack(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill((positive ? Theme.sky : Theme.crimson).opacity(alpha))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .scaleEffect(x: max(fraction, 0.02), y: 1, anchor: .leading)
+            HStack(spacing: 0) {
+                strikeLabel(isKing: isKing, isCall: isCall)
+                    .frame(width: 96, alignment: .leading)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(Fmt.cg(row.gex))
+                        .font(Theme.mono(15, .bold))
+                        .foregroundStyle(isKing ? Theme.crimson : (isCall ? Theme.sky : (positive ? Theme.teal.opacity(0.85) : Theme.coral.opacity(0.9))))
+                    deltaLine(row.gexChange)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(Fmt.cg(row.da)).font(Theme.mono(13, .semibold)).foregroundStyle( (row.da ?? 0) < 0 ? Theme.coral.opacity(0.9) : Theme.teal.opacity(0.85))
+                    deltaLine(row.daChange)
+                }
+                .frame(width: 100, alignment: .trailing)
+                Text(row.touchText)
+                    .font(Theme.mono(13))
+                    .foregroundStyle(Theme.text1.opacity(0.45 + 0.55 * (row.touchProbability ?? 0)))
+                    .frame(width: 44, alignment: .trailing)
+            }
+            .padding(.horizontal, 6)
+            if isKing || isCall {
+                RoundedRectangle(cornerRadius: 1).fill(isKing ? Theme.crimson : Theme.sky).frame(width: 3).padding(.vertical, 8)
+            }
+        }
+        .frame(height: 50)
+        .overlay {
+            if row.isNearestToSpot {
+                RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Color.white, lineWidth: 1.5)
+            }
+        }
+        .background(scrubbed ? Color.white.opacity(0.07) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Strike \(row.strikeText) \(row.badgeText) net gex \(Fmt.cg(row.gex))")
+    }
+
+    @ViewBuilder private func strikeLabel(isKing: Bool, isCall: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            if isKing {
+                Text("\(row.strikeText) \(row.badgeText.isEmpty ? "K" : row.badgeText)")
+                    .font(Theme.mono(13, .bold))
+                    .foregroundStyle(Theme.amber)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Theme.amber.opacity(0.16), in: RoundedRectangle(cornerRadius: 6))
+            } else if isCall {
+                HStack(spacing: 4) {
+                    Text(row.strikeText).font(Theme.mono(15, .semibold)).foregroundStyle(Theme.text1)
+                    Text("C").font(Theme.mono(10, .heavy)).foregroundStyle(Theme.sky)
+                        .padding(.horizontal, 4).padding(.vertical, 1)
+                        .background(Theme.sky.opacity(0.18), in: RoundedRectangle(cornerRadius: 4))
+                }
+            } else {
+                HStack(spacing: 4) {
+                    Text(row.strikeText).font(Theme.mono(15, .semibold)).foregroundStyle(Theme.text2)
+                    if !row.badgeText.isEmpty {
+                        Text(row.badgeText).font(Theme.mono(10, .bold)).foregroundStyle(Theme.text3)
+                    }
+                }
+            }
+            if store.distanceMode, let spot = store.displaySpot, spot != 0 {
+                let delta = row.strike - spot
+                Text("\(Fmt.sgn(delta)) · \(Fmt.sgn(delta / spot * 100))%")
+                    .font(Theme.mono(10))
+                    .foregroundStyle(Theme.text3)
+            }
+        }
+    }
+
+    @ViewBuilder private func deltaLine(_ change: GammaChange?) -> some View {
+        if let change {
+            switch change.kind {
+            case .new:
+                HStack(spacing: 4) {
+                    Text("NEW").font(Theme.sans(9, .heavy)).foregroundStyle(.white)
+                        .padding(.horizontal, 4).padding(.vertical, 1)
+                        .background(Theme.fresh, in: Capsule())
+                    Text(change.usdText).font(Theme.mono(11)).foregroundStyle(Theme.sky)
+                }
+            case .flip:
+                Text("⇄ flip \(change.usdText)").font(Theme.mono(11)).foregroundStyle(Theme.flip)
+            case .up:
+                Text("\(change.pctText) \(change.usdText)").font(Theme.mono(11)).foregroundStyle(Theme.emerald)
+            case .down:
+                Text("\(change.pctText) \(change.usdText)").font(Theme.mono(11)).foregroundStyle(Theme.coral)
+            case .flat:
+                Text(change.pctText).font(Theme.mono(11)).foregroundStyle(Theme.text3)
+            }
+        } else {
+            Text("·").font(Theme.mono(11)).foregroundStyle(Theme.text3)
+        }
+    }
+}

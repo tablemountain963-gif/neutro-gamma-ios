@@ -1,0 +1,190 @@
+import XCTest
+@testable import NeutroGamma
+
+final class GammaMathTests: XCTestCase {
+    func testNetGexAndDagAreSums() {
+        let rows = [
+            GammaMath.KV(k: 720, v: 1_000_000),
+            GammaMath.KV(k: 722, v: -2_500_000),
+            GammaMath.KV(k: 724, v: 500_000),
+        ]
+        XCTAssertEqual(GammaAggregates.netGex(rows), -1_000_000)
+        XCTAssertEqual(GammaAggregates.netDag(rows), -1_000_000)
+    }
+
+    func testLiveGridNetGexMatchesChartSum() throws {
+        let grid = try load(LiveGridResponse.self, "api_live_SPY")
+        let sum = GammaAggregates.netGex(grid.chart.map { GammaMath.KV(k: $0.k, v: $0.gex ?? 0) })
+        XCTAssertEqual(sum, grid.netGex ?? 0, accuracy: 10_000)
+    }
+
+    func testCumFlipInterpolation() {
+        let rows = [GammaMath.KV(k: 100, v: -4), GammaMath.KV(k: 110, v: 6)]
+        let cross = GammaMath.cumFlip(rows, spot: 105, maxd: 20)
+        XCTAssertEqual(cross ?? -1, 100 + (10 * 4 / 6), accuracy: 1e-9)
+        XCTAssertNil(GammaMath.cumFlip(rows, spot: 105, maxd: 0.1))
+    }
+
+    func testCumFlipMatchesLiveGrid() throws {
+        let grid = try load(LiveGridResponse.self, "api_live_SPY")
+        let rows = grid.chart.map { GammaMath.KV(k: $0.k, v: $0.gex ?? 0) }
+        let flip = GammaMath.cumFlip(rows, spot: grid.spot, maxd: grid.spot * 0.05)
+        XCTAssertEqual(flip ?? -1, grid.cumFlip ?? -2, accuracy: 0.02)
+    }
+
+    func testWallsUseFivePercentAndCeilingFloorUseThree() {
+        let spot = 100.0
+        let rows = [
+            GammaMath.KV(k: 97, v: -3),
+            GammaMath.KV(k: 95.5, v: -8),
+            GammaMath.KV(k: 102, v: 5),
+            GammaMath.KV(k: 104, v: 9),
+        ]
+        let walls = GammaAggregates.walls(rows, spot: spot)
+        XCTAssertEqual(walls.call ?? 0, 104, accuracy: 0.001)
+        XCTAssertEqual(walls.put ?? 0, 95.5, accuracy: 0.001)
+        let levels = GammaMath.levelsOf(rows, spot: spot, win: 10)
+        XCTAssertEqual(levels.ceiling ?? 0, 102, accuracy: 0.001)
+        XCTAssertEqual(levels.floor ?? 0, 97, accuracy: 0.001)
+    }
+
+    func testHeroKingIgnoresNodesOutsideFourPercent() {
+        let spot = 100.0
+        let inside = ChartRow.row(k: 101, gex: -2_000_000)
+        let outside = ChartRow.row(k: 106, gex: -50_000_000)
+        let king = GammaMath.kingNode([inside, outside], spot: spot, em: 2)
+        XCTAssertEqual(king?.strike ?? 0, 101, accuracy: 0.001)
+        XCTAssertNil(GammaMath.kingNode([outside], spot: spot, em: 20))
+    }
+
+    func testLagUsesServerAndDeviceClocks() throws {
+        let tick = try JSONDecoder().decode(Tick.self, from: Data(#"{"ts":4000,"spots":{}}"#.utf8))
+        let header = TelemetryHeader.make(tick: tick, serverTs: 10_000, recvAt: 20_000, cap: nil, meta: nil, leader: nil, now: 23_500)
+        XCTAssertEqual(header.tickLagSeconds ?? -1, 10)
+        XCTAssertEqual(header.lagSeverity, .warn)
+    }
+
+    func testDayChangeIgnoresITMPriorClose() {
+        let raw = Data(#"{"prior_close_spot":728.08,"spot":722.45}"#.utf8)
+        let day = DayChange.resolve(spot: 722.45, quotedChange: 1.31, raw: raw)
+        XCTAssertEqual(day.trust, .unverified)
+        XCTAssertEqual(day.points ?? 0, 1.31, accuracy: 0.001)
+        XCTAssertNotEqual(day.points ?? 0, 722.45 - 728.08, accuracy: 0.01)
+    }
+
+    func testDayChangeUsesTradierPrevClose() {
+        let raw = Data(#"{"quote":{"prevClose":721.14}}"#.utf8)
+        let day = DayChange.resolve(spot: 722.45, quotedChange: nil, raw: raw)
+        XCTAssertEqual(day.trust, .tradier)
+        XCTAssertEqual(day.points ?? 0, 1.31, accuracy: 0.001)
+        XCTAssertEqual(day.percent ?? 0, 1.31 / 721.14, accuracy: 0.00001)
+    }
+
+    func testFlipLabelPrefersRepricedAndNamesTheOthers() {
+        let quoted = QuotedFlip.resolve(repriced: 728.37, cumulative: nil, chain: 728.18)
+        XCTAssertEqual(quoted.primary, 728.37)
+        XCTAssertTrue(quoted.primaryIsRepriced)
+        XCTAssertEqual(quoted.cumulativeText, "none")
+        XCTAssertEqual(QuotedFlip.primaryLabel, "Flip")
+        XCTAssertEqual(QuotedFlip.cumulativeLabel, "Cumulative flip")
+        XCTAssertEqual(QuotedFlip.chainLabel, "Zero γ (chain)")
+        let fallback = QuotedFlip.resolve(repriced: nil, cumulative: 719.03, chain: nil)
+        XCTAssertEqual(fallback.primary, 719.03)
+        XCTAssertFalse(fallback.primaryIsRepriced)
+    }
+
+    func testOvernightCaptureWithoutMapDecodesEmpty() throws {
+        let json = Data(#"{"symbol":"SPY","captured_at":1796782516304,"spot":722.45,"overnight":true,"label":"OVERNIGHT"}"#.utf8)
+        let cap = try JSONDecoder().decode(Capture.self, from: json)
+        XCTAssertTrue(cap.chart.isEmpty)
+        XCTAssertNil(cap.gammaScope)
+        XCTAssertEqual(MapAvailability.of(chartCount: cap.chart.count, gammaScope: cap.gammaScope, overnightOn: true), .overnightMissingMap)
+    }
+
+    func testBarScale() {
+        XCTAssertEqual(BarScale.linear.fraction(absValue: 25, maxAbs: 100), 0.25, accuracy: 1e-9)
+        XCTAssertEqual(BarScale.sqrt.fraction(absValue: 25, maxAbs: 100), 0.5, accuracy: 1e-9)
+    }
+
+    func testBackoffAndCadence() throws {
+        XCTAssertEqual(MarketScheduler.backoff(base: 2, failures: 0), 2)
+        XCTAssertEqual(MarketScheduler.backoff(base: 2, failures: 1), 4)
+        XCTAssertEqual(MarketScheduler.backoff(base: 2, failures: 2), 8)
+        XCTAssertEqual(MarketScheduler.backoff(base: 2, failures: 5), 30)
+        let open = try et(year: 2026, month: 12, day: 9, hour: 10, minute: 0)
+        let plan = PollPlan.make(date: open, liveTab: true, gammaTab: true, session: .rth)
+        XCTAssertEqual(plan.tick, 2)
+        let slow = PollPlan.make(date: open, liveTab: false, gammaTab: false, session: .rth)
+        XCTAssertGreaterThanOrEqual(slow.tick, 5)
+        let saturday = try et(year: 2026, month: 12, day: 12, hour: 11, minute: 0)
+        XCTAssertEqual(PollPlan.make(date: saturday, liveTab: true, gammaTab: true, session: .closed).tick, 30)
+        XCTAssertTrue(MarketScheduler.isDashWindow(open))
+        XCTAssertFalse(MarketScheduler.isDashWindow(try et(year: 2026, month: 12, day: 9, hour: 6, minute: 59)))
+    }
+
+    func testSessionPhaseAndStalePill() throws {
+        XCTAssertEqual(SessionPhase.resolve(date: try et(year: 2026, month: 12, day: 9, hour: 9, minute: 45), overnightOn: false), .openDrive)
+        XCTAssertEqual(SessionPhase.resolve(date: try et(year: 2026, month: 12, day: 9, hour: 11, minute: 0), overnightOn: false), .midday)
+        XCTAssertEqual(SessionPhase.resolve(date: try et(year: 2026, month: 12, day: 9, hour: 14, minute: 30), overnightOn: false), .gammaAccel)
+        XCTAssertEqual(SessionPhase.resolve(date: try et(year: 2026, month: 12, day: 9, hour: 15, minute: 10), overnightOn: false), .power)
+        XCTAssertEqual(SessionPhase.resolve(date: try et(year: 2026, month: 12, day: 9, hour: 21, minute: 30), overnightOn: true), .overnight)
+        XCTAssertEqual(MarketCalendar.sessionOf(try et(year: 2026, month: 12, day: 25, hour: 12, minute: 0)), .closed)
+        XCTAssertFalse(FeedWatchdog.isStale(ageSeconds: 10, session: .rth))
+        XCTAssertTrue(FeedWatchdog.isStale(ageSeconds: 16, session: .rth))
+        XCTAssertFalse(FeedWatchdog.isStale(ageSeconds: 90, session: .closed))
+    }
+
+    func testRoutePolicyIsReadOnly() {
+        XCTAssertTrue(RoutePolicy.allows(method: "GET", path: "/api/tick"))
+        XCTAssertTrue(RoutePolicy.allows(method: "GET", path: "/api/gmap/SPY"))
+        XCTAssertTrue(RoutePolicy.allows(method: "POST", path: "/api/login"))
+        XCTAssertTrue(RoutePolicy.allows(method: "POST", path: "/api/logout"))
+        XCTAssertFalse(RoutePolicy.allows(method: "GET", path: "/api/strategy/swap"))
+        XCTAssertFalse(RoutePolicy.allows(method: "POST", path: "/api/strategy/swap"))
+        XCTAssertFalse(RoutePolicy.allows(method: "POST", path: "/api/ingest"))
+        XCTAssertFalse(RoutePolicy.allows(method: "POST", path: "/api/failover"))
+        XCTAssertFalse(RoutePolicy.allows(method: "POST", path: "/api/tick"))
+    }
+
+    func testSpotAndFlipDividers() {
+        let strikes = [730.0, 729, 728, 723, 722, 715]
+        let items = GammaMarkers(spot: 722.45, flip: 728.37).layout(strikesDescending: strikes, rangePct: 0.05)
+        let flipIndex = items.firstIndex { if case .flip = $0 { return true } else { return false } }
+        let strike728 = items.firstIndex { if case .strike(728) = $0 { return true } else { return false } }
+        let spotIndex = items.firstIndex { if case .spot = $0 { return true } else { return false } }
+        let strike722 = items.firstIndex { if case .strike(722) = $0 { return true } else { return false } }
+        XCTAssertEqual(flipIndex, (strike728 ?? 0) - 1)
+        XCTAssertEqual(spotIndex, (strike722 ?? 0) - 1)
+    }
+
+    func testFixturesDecode() throws {
+        for name in ["api_tick_SPY", "api_tick_QQQ", "api_tick_SPY_with_hist", "api_tick_empty", "SYNTHETIC_scenario_spec_snapshot_SPY", "SYNTHETIC_api_tick_SPY_overnight", "api_tick_SPY_with_open_position"] {
+            _ = try load(TickResponse.self, name)
+        }
+        _ = try load(GmapResponse.self, "api_gmap_SPY")
+        _ = try load(HealthResponse.self, "api_health")
+        for name in ["api_leader_leading", "api_leader_no_lock", "api_leader_quota", "api_leader_redis_down"] {
+            _ = try load(LeaderStatus.self, name)
+        }
+        for name in ["data_meta", "data_state_SPY", "data_bars_SPY", "data_signals", "data_playbook", "data_trades_open", "data_trades_closed", "data_ctx", "data_strategy_book"] {
+            _ = try load(StoreResponse.self, name)
+        }
+    }
+
+    private func load<T: Decodable>(_ type: T.Type, _ name: String) throws -> T {
+        let bundles = [Bundle(for: GammaMathTests.self), Bundle.main]
+        for bundle in bundles {
+            if let url = bundle.url(forResource: name, withExtension: "json") ?? bundle.url(forResource: name, withExtension: "json", subdirectory: "Fixtures") {
+                return try JSONDecoder().decode(T.self, from: Data(contentsOf: url))
+            }
+        }
+        throw NSError(domain: "fixture", code: 1, userInfo: [NSLocalizedDescriptionKey: "Missing \(name).json"])
+    }
+
+    private func et(year: Int, month: Int, day: Int, hour: Int, minute: Int) throws -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York")!
+        let date = calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))
+        return try XCTUnwrap(date)
+    }
+}

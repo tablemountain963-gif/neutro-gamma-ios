@@ -1,0 +1,689 @@
+import Foundation
+import UIKit
+import WidgetKit
+
+enum DockTab: String, CaseIterable, Identifiable {
+    case live, gamma, signals, trades
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .live: return "Live Map"
+        case .gamma: return "Gamma Map"
+        case .signals: return "Signals"
+        case .trades: return "Trades"
+        }
+    }
+    var isLiveChannel: Bool { self == .live || self == .gamma }
+}
+
+enum MoreModule: String, CaseIterable, Identifiable {
+    case shadows, uoa, pnl, learning, research, belief, review, book, context
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .shadows: return "Shadows"
+        case .uoa: return "UOA"
+        case .pnl: return "P&L"
+        case .learning: return "Learning"
+        case .research: return "Research"
+        case .belief: return "Belief"
+        case .review: return "Review"
+        case .book: return "Book"
+        case .context: return "Context"
+        }
+    }
+    var keys: [String] {
+        switch self {
+        case .shadows: return ["shadows"]
+        case .uoa: return ["uoa"]
+        case .pnl: return ["meta", "trades_closed"]
+        case .learning: return ["playbook", "meta", "journal", "docs", "signals"]
+        case .research: return ["research"]
+        case .belief: return ["belief", "landing_zones", "defense", "hypotheses", "t226_status"]
+        case .review: return ["hypotheses", "belief"]
+        case .book: return ["strategy_book"]
+        case .context: return ["ctx"]
+        }
+    }
+}
+
+enum AppPage: Equatable {
+    case dock(DockTab)
+    case module(MoreModule)
+
+    var isLiveChannel: Bool { if case .dock(let t) = self { return t.isLiveChannel } else { return false } }
+    var isGamma: Bool { if case .dock(.gamma) = self { return true } else { return false } }
+}
+
+struct ReplayFrame: Identifiable, Equatable {
+    var id: Millis { capturedAt }
+    var capturedAt: Millis
+    var spot: Double
+    var flip: Double?
+    var netGex: Double?
+    var netDa: Double?
+    var chart: [ChartRow]
+    var label: String
+}
+
+struct LadderModel: Equatable {
+    var rows: [GammaStrikeRow]
+    var markers: GammaMarkers
+    var callWall: Double?
+    var putWall: Double?
+    var king: Double?
+    var availability: MapAvailability
+}
+
+@MainActor
+@Observable
+final class TerminalStore {
+    var page: AppPage = .dock(.gamma)
+    var symbol: String = "SPY"
+    var symbols: [String] = ["SPY", "QQQ", "IWM"]
+    var demoMode: Bool = true
+    var demoTape: DemoTape = .spec
+    var barScale: BarScale = .linear
+    var distanceMode = false
+    var keyLevelsOnly = false
+    var muted = false
+    var haptics = true
+    var baseURL: String = "https://neutro-gamma.vercel.app"
+    var foreground = true
+
+    var tick: Tick?
+    var cap: Capture?
+    var hist: Hist?
+    var gmap: GmapResponse?
+    var bars: BarsPayload?
+    var leader: LeaderStatus?
+    var summary: TickerSummary?
+    var positions = OpenPositionsSummary(rows: [], totalPnl: nil, postedN: 0, postedPnl: nil)
+    var telemetry: TelemetryHeader?
+    var dayChange = DayChange(points: nil, percent: nil, trust: .unverified, note: "Day change unverified.")
+    var quotedFlip = QuotedFlip(primary: nil, primaryIsRepriced: false, cumulative: nil, chain: nil)
+    var ladder: LadderModel?
+    var replay: [ReplayFrame] = []
+    var replayIndex: Int = 0
+    var emStraddle: Double?
+    var sessionHigh: Double?
+    var sessionLow: Double?
+    var footnote: String = ""
+    var banner: String?
+    var phase: SessionPhase = .closed
+    var inspectedStrike: Double?
+    var rrStrike: Double?
+    var pendingScroll: String?
+    var showSettings = false
+    var showLogin = false
+    var showFeeds = false
+    var serverReachable: Bool?
+
+    private var client: NetworkClient
+    private var tickJSON: JSONValue?
+    private var storeJSON: [String: JSONValue] = [:]
+    private var loadedStoreKeys: Set<String> = []
+    private var haveCap: Millis = 0
+    private var haveHist: Millis = 0
+    private var lastTickAt = Date.distantPast
+    private var lastGmapAt = Date.distantPast
+    private var lastStoreAt = Date.distantPast
+    private var lastLeaderAt = Date.distantPast
+    private var failures = 0
+    private var didRetryAuth = false
+    private var didTryGrid = false
+    private var didWarnStale = false
+    private var previousSpot: Double?
+    private var alertedFlow: Set<String> = []
+    private let archive = ReplayArchive()
+    private var recvAt: Millis?
+    private var serverTs: Millis?
+
+    init() {
+        if UserDefaults.standard.object(forKey: "demoMode") != nil {
+            demoMode = UserDefaults.standard.bool(forKey: "demoMode")
+        }
+        if let raw = UserDefaults.standard.string(forKey: "demoTape"), let tape = DemoTape(rawValue: raw) { demoTape = tape }
+        if let raw = UserDefaults.standard.string(forKey: "barScale"), let scale = BarScale(rawValue: raw) { barScale = scale }
+        if let raw = UserDefaults.standard.string(forKey: "baseURL"), raw.hasPrefix("https://") { baseURL = raw }
+        if let saved = UserDefaults.standard.stringArray(forKey: "symbols"), !saved.isEmpty { symbols = saved }
+        symbol = UserDefaults.standard.string(forKey: "symbol") ?? "SPY"
+        muted = UserDefaults.standard.bool(forKey: "muted")
+        haptics = UserDefaults.standard.object(forKey: "haptics") as? Bool ?? true
+        distanceMode = UserDefaults.standard.bool(forKey: "distanceMode")
+        let url = URL(string: baseURL) ?? URL(string: "https://neutro-gamma.vercel.app")!
+        client = NetworkClient(config: NeutroConfig(baseURL: url))
+        FeedbackEngine.shared.isMuted = muted
+        FeedbackEngine.shared.hapticsEnabled = haptics
+        if demoMode { loadDemo() }
+    }
+
+    var pollToken: String { "\(foreground)|\(demoMode)|\(symbol)|\(page)|\(demoTape.rawValue)" }
+    var viewingHistory: Bool { replayIndex < replay.count - 1 }
+    var activeFrame: ReplayFrame? {
+        guard replay.indices.contains(replayIndex) else { return nil }
+        return replay[replayIndex]
+    }
+
+    func setDemo(_ on: Bool) {
+        demoMode = on
+        UserDefaults.standard.set(on, forKey: "demoMode")
+        failures = 0
+        banner = nil
+        if on { loadDemo() }
+    }
+
+    func setTape(_ tape: DemoTape) {
+        demoTape = tape
+        UserDefaults.standard.set(tape.rawValue, forKey: "demoTape")
+        if demoMode { loadDemo() }
+    }
+
+    func setSymbol(_ next: String) {
+        let cleaned = next.uppercased()
+        guard cleaned.range(of: "^[A-Z]{1,6}$", options: .regularExpression) != nil else { return }
+        if !symbols.contains(cleaned) {
+            symbols.append(cleaned)
+            UserDefaults.standard.set(symbols, forKey: "symbols")
+        }
+        symbol = cleaned
+        UserDefaults.standard.set(cleaned, forKey: "symbol")
+        haveCap = 0
+        haveHist = 0
+        didTryGrid = false
+        previousSpot = nil
+        FeedbackEngine.shared.selection()
+        if demoMode { loadDemo() }
+    }
+
+    func setScale(_ scale: BarScale) {
+        barScale = scale
+        UserDefaults.standard.set(scale.rawValue, forKey: "barScale")
+    }
+
+    func setMuted(_ on: Bool) {
+        muted = on
+        UserDefaults.standard.set(on, forKey: "muted")
+        FeedbackEngine.shared.isMuted = on
+    }
+
+    func setHaptics(_ on: Bool) {
+        haptics = on
+        UserDefaults.standard.set(on, forKey: "haptics")
+        FeedbackEngine.shared.hapticsEnabled = on
+    }
+
+    func setDistance(_ on: Bool) {
+        distanceMode = on
+        UserDefaults.standard.set(on, forKey: "distanceMode")
+    }
+
+    func setBaseURL(_ raw: String) {
+        let trimmed = raw.trimmingCharacters(in: .whitespaces)
+        guard let url = URL(string: trimmed), url.scheme == "https" else {
+            banner = "Base URL must be https."
+            return
+        }
+        baseURL = trimmed
+        UserDefaults.standard.set(trimmed, forKey: "baseURL")
+        client = NetworkClient(config: NeutroConfig(baseURL: url))
+    }
+
+    func focus(_ id: String) {
+        page = .dock(.gamma)
+        pendingScroll = id
+        FeedbackEngine.shared.tap()
+    }
+
+    func scrubReplay(to index: Int) {
+        guard !replay.isEmpty else { return }
+        replayIndex = min(max(0, index), replay.count - 1)
+        let liveSpot = tick?.spots[symbol]?.p ?? cap?.spot
+        rebuildLadder(spot: viewingHistory ? activeFrame?.spot ?? liveSpot : liveSpot, gmapMatches: gmapMatchesSpot(liveSpot) && !viewingHistory)
+    }
+
+    func payload(_ key: String) -> JSONValue? {
+        if let cached = storeJSON[key] { return cached }
+        guard demoMode, !loadedStoreKeys.contains(key) else { return nil }
+        loadedStoreKeys.insert(key)
+        let value = MockDataService.storeValue(key: key)
+        if let value { storeJSON[key] = value }
+        return value
+    }
+
+    func decodePayload<T: Decodable>(_ type: T.Type, key: String) -> T? {
+        guard let value = payload(key), let data = try? JSONEncoder().encode(value) else { return nil }
+        return try? JSONDecoder().decode(type, from: data)
+    }
+
+    func pollLoop() async {
+        while !Task.isCancelled {
+            if !foreground { return }
+            if demoMode {
+                loadDemo()
+                return
+            }
+            await refresh(force: false)
+            let plan = currentPlan()
+            let wait = failures > 0 ? MarketScheduler.backoff(base: plan.tick, failures: failures) : plan.tick
+            try? await Task.sleep(nanoseconds: UInt64(max(wait, 0.5) * 1_000_000_000))
+        }
+    }
+
+    func forceRefresh() async {
+        if demoMode {
+            loadedStoreKeys.removeAll()
+            storeJSON.removeAll()
+            loadDemo()
+            banner = "Reloaded demo fixtures."
+            return
+        }
+        await refresh(force: true)
+    }
+
+    func login(password: String) async {
+        do {
+            try await client.login(password: password)
+            try KeychainStore.save(password: password)
+            didRetryAuth = false
+            setDemo(false)
+            banner = nil
+            showLogin = false
+            await refresh(force: true)
+        } catch NeutroError.unauthorized {
+            banner = "Wrong password."
+        } catch {
+            banner = "Login failed."
+        }
+    }
+
+    func logout() async {
+        try? await client.logout()
+        KeychainStore.delete()
+        setDemo(true)
+    }
+
+    func copyLevelSummary() {
+        let king = ladder?.king
+        let call = ladder?.callWall
+        let kingG = ladder?.rows.first { $0.strike == king }?.gex
+        let text = "\(symbol) 0DTE | Spot \(Fmt.px(displaySpot)) | Flip \(quotedFlip.primaryText) | Call Wall \(call.map { Fmt.px($0, 0) } ?? "—") | King \(king.map { Fmt.px($0, 0) } ?? "—") (\(Fmt.cg(kingG)))"
+        UIPasteboard.general.string = text
+        banner = "Copied level."
+        FeedbackEngine.shared.tap()
+    }
+
+    func gexSeries(strike: Double) -> [Double] {
+        guard let hist, histMatches else { return [] }
+        guard let idx = hist.strikes.firstIndex(where: { abs($0 - strike) < 0.01 }) else { return [] }
+        return hist.cols.compactMap { col in
+            guard idx < col.g.count, let m = col.g[idx] else { return nil }
+            return m * 1_000_000
+        }
+    }
+
+    var displaySpot: Double? {
+        if viewingHistory { return activeFrame?.spot }
+        return tick?.spots[symbol]?.p ?? cap?.spot ?? gmap?.spot
+    }
+
+    var captureLabel: String {
+        let stamp = viewingHistory ? activeFrame?.capturedAt : cap?.capturedAt
+        guard let stamp else { return "—" }
+        return Fmt.etTime(stamp, seconds: true)
+    }
+
+    // MARK: - Demo
+
+    func loadDemo() {
+        let load = MockDataService.load(tape: demoTape, symbol: symbol)
+        footnote = load.footnote
+        tick = load.response?.tick
+        cap = load.response?.cap
+        hist = load.response?.hist
+        gmap = load.gmap
+        bars = load.bars
+        sessionHigh = load.sessionHigh ?? bars?.vol?.sessionHigh
+        sessionLow = load.sessionLow ?? bars?.vol?.sessionLow
+        serverTs = load.response?.serverTs
+        recvAt = millisNow()
+        if let raw = load.raw { tickJSON = try? JSONDecoder().decode(JSONValue.self, from: raw) }
+        apply()
+    }
+
+    // MARK: - Live
+
+    private func refresh(force: Bool) async {
+        let plan = currentPlan()
+        let now = Date()
+        if force || now.timeIntervalSince(lastTickAt) >= plan.tick - 0.05 {
+            await fetchTick()
+            lastTickAt = Date()
+        }
+        if page.isGamma, force || now.timeIntervalSince(lastGmapAt) >= plan.gmap {
+            await fetchGmap()
+            lastGmapAt = Date()
+        }
+        if force || now.timeIntervalSince(lastStoreAt) >= plan.store {
+            await fetchStore()
+            lastStoreAt = Date()
+        }
+        if force || now.timeIntervalSince(lastLeaderAt) >= plan.leader {
+            await fetchLeader()
+            lastLeaderAt = Date()
+        }
+        if force || serverReachable == nil {
+            await probeHealth()
+        }
+    }
+
+    private func fetchTick() async {
+        do {
+            let (response, raw) = try await client.tickPayload(symbol: symbol, haveCap: haveCap, haveHist: haveHist == 0 ? 0 : haveHist)
+            tick = response.tick
+            serverTs = response.serverTs
+            recvAt = millisNow()
+            tickJSON = try? JSONDecoder().decode(JSONValue.self, from: raw)
+            if let cap = response.cap {
+                self.cap = cap
+                haveCap = cap.capturedAt
+            }
+            if let hist = response.hist {
+                self.hist = hist
+                haveHist = hist.t ?? haveHist
+            }
+            if cap == nil, !didTryGrid, MarketCalendar.sessionOf(Date()) == .rth {
+                didTryGrid = true
+                await fetchGridFallback()
+            }
+            failures = 0
+            didRetryAuth = false
+            banner = nil
+            apply()
+        } catch let error as NeutroError {
+            await handle(error)
+        } catch {
+            failures += 1
+            banner = error.localizedDescription
+        }
+    }
+
+    private func fetchGridFallback() async {
+        do {
+            let grid = try await client.liveGrid(symbol: symbol, since: 0)
+            cap = Capture(symbol: grid.symbol, capturedAt: grid.capturedAt ?? millisNow(), spot: grid.spot, netGex: grid.netGex, netDa: grid.netDa, flip: grid.cumFlip, chart: grid.chart, levels: grid.levels, gammaScope: grid.gammaScope, overnight: false, label: nil, zExpiry: grid.refDay)
+            apply()
+        } catch {
+            return
+        }
+    }
+
+    private func fetchGmap() async {
+        do {
+            gmap = try await client.gmap(symbol: symbol)
+            failures = 0
+            apply()
+        } catch let error as NeutroError {
+            await handle(error)
+        } catch {
+            failures += 1
+        }
+    }
+
+    private func fetchStore() async {
+        let keys = currentKeys()
+        guard !keys.isEmpty else { return }
+        var start = 0
+        while start < keys.count {
+            let end = min(start + 8, keys.count)
+            let slice = Array(keys[start..<end])
+            start = end
+            do {
+                if let env = try await client.store(keys: slice) {
+                    for (key, entry) in env.entries {
+                        if let data = entry.data { storeJSON[key] = data }
+                    }
+                    ingestTypedStore()
+                }
+                failures = 0
+            } catch let error as NeutroError {
+                await handle(error)
+            } catch {
+                failures += 1
+            }
+        }
+    }
+
+    private func fetchLeader() async {
+        do {
+            leader = try await client.leader()
+            apply()
+        } catch NeutroError.unauthorized {
+            await handle(.unauthorized)
+        } catch {
+            return
+        }
+    }
+
+    private func probeHealth() async {
+        do {
+            let health = try await client.health()
+            serverReachable = health.ok
+        } catch {
+            serverReachable = false
+        }
+    }
+
+    private func handle(_ error: NeutroError) async {
+        switch error {
+        case .unauthorized:
+            guard !didRetryAuth, let password = KeychainStore.readPassword(), !password.isEmpty else {
+                showLogin = true
+                banner = "Sign in with the dashboard password."
+                failures += 1
+                return
+            }
+            didRetryAuth = true
+            do { try await client.login(password: password) } catch {
+                showLogin = true
+                banner = "Session expired."
+                failures += 1
+            }
+        case .offline:
+            failures += 1
+            banner = "Offline. Next try in \(Int(MarketScheduler.backoff(base: 2, failures: failures)))s."
+        case .notModified:
+            break
+        case .http(let code, let message):
+            failures += 1
+            banner = message ?? "HTTP \(code)"
+        case .decoding(let message):
+            failures += 1
+            banner = "Could not read the feed. \(message)"
+        }
+    }
+
+    private func currentPlan() -> PollPlan {
+        PollPlan.make(date: Date(), liveTab: page.isLiveChannel, gammaTab: page.isGamma, session: MarketCalendar.sessionOf(Date()))
+    }
+
+    private func currentKeys() -> [String] {
+        var keys: [String]
+        switch page {
+        case .dock(.live):
+            keys = ["state/\(symbol)", "bars/\(symbol)", "meta", "scan"]
+        case .dock(.gamma):
+            keys = ["meta"]
+        case .dock(.signals):
+            keys = ["playbook", "signals", "meta"]
+        case .dock(.trades):
+            keys = ["meta", "trades_open", "trades_closed"]
+        case .module(let module):
+            keys = module.keys.map { $0 == "state/SPY" ? "state/\(symbol)" : $0 }
+        }
+        return keys
+    }
+
+    private func ingestTypedStore() {
+        if let bars = decodePayload(BarsPayload.self, key: "bars/\(symbol)") { self.bars = bars }
+        if bars == nil, symbol == "SPY", let bars = decodePayload(BarsPayload.self, key: "bars/SPY") { self.bars = bars }
+        apply()
+    }
+
+    // MARK: - Derive
+
+    private func apply() {
+        let now = Date()
+        let overnightOn = tick?.overnight?.on == true || cap?.overnight == true
+        phase = SessionPhase.resolve(date: now, overnightOn: overnightOn)
+        let spot = tick?.spots[symbol]?.p ?? cap?.spot
+        let state = decodePayload(StatePayload.self, key: "state/\(symbol)") ?? (symbol == "SPY" ? decodePayload(StatePayload.self, key: "state/SPY") : nil)
+        summary = TickerSummary.make(symbol: symbol, cap: cap, state: state, bars: bars, liveSpot: spot)
+        if sessionHigh == nil { sessionHigh = bars?.vol?.sessionHigh }
+        if sessionLow == nil { sessionLow = bars?.vol?.sessionLow }
+        positions = OpenPositionsSummary.make(tick: tick)
+        telemetry = TelemetryHeader.make(tick: tick, serverTs: serverTs, recvAt: recvAt, cap: cap, meta: decodePayload(MetaPayload.self, key: "meta"), leader: leader, now: millisNow())
+        dayChange = DayChange.resolve(spot: spot, quotedChange: tick?.spots[symbol]?.chg, raw: tickJSON.flatMap { try? JSONEncoder().encode($0) })
+        let gmapMatches = gmapMatchesSpot(spot)
+        var chain: Double?
+        if let stateSpot = state?.spot, let spot, spot != 0, abs(spot - stateSpot) / spot < 0.005 {
+            chain = state?.zeroGamma
+        }
+        quotedFlip = QuotedFlip.resolve(repriced: gmapMatches ? gmap?.levels?.flip : nil, cumulative: cap?.flip, chain: chain)
+        emStraddle = nil
+        if gmapMatches, let straddle = gmap?.straddle, let spot, straddle > 0, straddle < spot * 0.05 {
+            emStraddle = straddle
+        }
+        rebuildReplay(spot: spot)
+        rebuildLadder(spot: viewingHistory ? activeFrame?.spot ?? spot : spot, gmapMatches: gmapMatches && !viewingHistory)
+        watchFeed(spot: spot)
+        writeWidget(spot: spot)
+    }
+
+    private func gmapMatchesSpot(_ spot: Double?) -> Bool {
+        guard let gmap, let spot, spot != 0 else { return false }
+        return abs(gmap.spot - spot) / spot < 0.0015
+    }
+
+    private var histMatches: Bool {
+        guard let hist else { return false }
+        if hist.day == nil { return true }
+        return hist.day == cap?.zExpiry || hist.day == tick?.session
+    }
+
+    private func rebuildReplay(spot: Double?) {
+        var frames: [ReplayFrame] = []
+        if let hist, histMatches, let cap {
+            for col in hist.cols {
+                var chart: [ChartRow] = []
+                for (index, strike) in hist.strikes.enumerated() {
+                    let million = index < col.g.count ? col.g[index] : nil
+                    chart.append(.row(k: strike, gex: million.map { $0 * 1_000_000 }))
+                }
+                let trailFlip = gmap?.trail.min(by: { abs(($0.t) - col.t) < abs(($1.t) - col.t) })?.flip
+                frames.append(ReplayFrame(capturedAt: col.t, spot: col.spot ?? cap.spot, flip: trailFlip, netGex: nil, netDa: nil, chart: chart, label: Fmt.etTime(col.t)))
+            }
+        }
+        if let cap {
+            frames.append(ReplayFrame(capturedAt: cap.capturedAt, spot: spot ?? cap.spot, flip: quotedFlip.primary, netGex: cap.netGex, netDa: cap.netDa, chart: cap.chart, label: "NOW"))
+            archive.remember(symbol: symbol, capturedAt: cap.capturedAt, spot: spot ?? cap.spot, flip: quotedFlip.primary, netGex: cap.netGex, netDa: cap.netDa, chart: cap.chart)
+        }
+        let stickToEnd = replayIndex >= replay.count - 1 || replay.isEmpty
+        replay = frames
+        if stickToEnd { replayIndex = max(0, frames.count - 1) }
+        else { replayIndex = min(replayIndex, max(0, frames.count - 1)) }
+    }
+
+    private func rebuildLadder(spot: Double?, gmapMatches: Bool) {
+        let sourceCap: Capture?
+        let sourceFlip: Double?
+        if viewingHistory, let frame = activeFrame {
+            sourceCap = Capture(symbol: symbol, capturedAt: frame.capturedAt, spot: frame.spot, netGex: frame.netGex, netDa: frame.netDa, flip: frame.flip, chart: frame.chart, gammaScope: cap?.gammaScope, overnight: cap?.overnight, zExpiry: cap?.zExpiry)
+            sourceFlip = frame.flip
+        } else {
+            sourceCap = cap
+            sourceFlip = gmapMatches ? gmap?.levels?.flip : cap?.flip
+        }
+        guard let sourceCap, let spot else {
+            ladder = nil
+            return
+        }
+        let overnightOn = tick?.overnight?.on == true || sourceCap.overnight == true
+        let availability = MapAvailability.of(chartCount: sourceCap.chart.count, gammaScope: sourceCap.gammaScope, overnightOn: overnightOn)
+        guard availability == .ready else {
+            ladder = LadderModel(rows: [], markers: GammaMarkers(spot: spot, flip: sourceFlip), callWall: nil, putWall: nil, king: nil, availability: availability)
+            return
+        }
+        let close = gmapMatches ? gmap?.closeMs : nil
+        let iv = gmapMatches ? (gmap?.ivTouch ?? gmap?.iv) : nil
+        let em = gmapMatches ? emStraddle : nil
+        let built = GammaStrikeRow.build(
+            cap: sourceCap, spot: spot,
+            closeMs: close ?? (millisNow() + 3_600_000),
+            now: millisNow(),
+            iv: close == nil ? nil : iv,
+            em: em,
+            rangePct: 0.04,
+            baseline: viewingHistory ? nil : baseline(),
+            flip: sourceFlip)
+        let call = sourceCap.levels?.zeroDte?.callWall?.strike ?? sourceCap.levels?.all?.callWall?.strike ?? built.rows.first { $0.badges.contains(.ceiling) }?.strike
+        let put = sourceCap.levels?.zeroDte?.putWall?.strike ?? sourceCap.levels?.all?.putWall?.strike
+        let king = built.rows.first { $0.badges.contains(.king) }?.strike
+        ladder = LadderModel(rows: built.rows, markers: built.markers, callWall: call, putWall: put, king: king, availability: .ready)
+    }
+
+    private func baseline() -> [Double: [Double]]? {
+        guard histMatches, let snap = hist?.snaps?.m5 ?? hist?.snaps?.open ?? hist?.snaps?.first else { return nil }
+        var out: [Double: [Double]] = [:]
+        for (key, value) in snap.rows {
+            if let strike = Double(key) { out[strike] = value }
+        }
+        return out
+    }
+
+    private func watchFeed(spot: Double?) {
+        guard !demoMode, let spot else { return }
+        if let prev = previousSpot, let flip = quotedFlip.primary, (prev - flip) * (spot - flip) < 0 {
+            FeedbackEngine.shared.flipCross(intoPositive: spot > flip)
+        }
+        previousSpot = spot
+        var levels: [(String, Double)] = []
+        if let king = ladder?.king { levels.append(("king", king)) }
+        if let call = ladder?.callWall { levels.append(("call", call)) }
+        for (name, level) in levels where abs(spot - level) <= 1 || abs(spot - level) / spot <= 0.0015 {
+            FeedbackEngine.shared.proximity(key: "\(symbol)-\(name)-\(Int(level))")
+        }
+        for row in ladder?.rows ?? [] {
+            let kind = row.gexChange?.kind
+            guard kind == .new || kind == .flip else { continue }
+            let key = "\(symbol)-\(row.strike)-\(kind!.rawValue)"
+            if alertedFlow.insert(key).inserted { FeedbackEngine.shared.flowEvent() }
+        }
+        let session = MarketCalendar.sessionOf(Date())
+        let age = telemetry?.captureAgeSeconds ?? telemetry?.tickLagSeconds
+        if FeedWatchdog.isStale(ageSeconds: age, session: session) {
+            if !didWarnStale {
+                didWarnStale = true
+                FeedbackEngine.shared.staleWarning()
+            }
+        } else {
+            didWarnStale = false
+        }
+    }
+
+    private func writeWidget(spot: Double?) {
+        let regime = (summary?.regime == .positive) ? "POS" : "NEG"
+        let snap = WidgetSnapshot(
+            symbol: symbol,
+            spotText: Fmt.px(spot),
+            regime: regime,
+            flipText: quotedFlip.primaryText,
+            kingText: ladder?.king.map { Fmt.px($0, 0) } ?? "—",
+            sessionLabel: phase.rawValue,
+            updatedAt: Date())
+        snap.write()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    private func millisNow() -> Millis { Millis(Date().timeIntervalSince1970 * 1000) }
+}
