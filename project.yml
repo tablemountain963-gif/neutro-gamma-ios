@@ -24,6 +24,14 @@ settings:
     ALWAYS_SEARCH_USER_PATHS: NO
     SWIFT_STRICT_CONCURRENCY: minimal
     SWIFT_TREAT_WARNINGS_AS_ERRORS: NO
+    ENABLE_TESTABILITY: YES
+  configs:
+    Debug:
+      SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+      ENABLE_TESTABILITY: YES
+    Release:
+      SWIFT_OPTIMIZATION_LEVEL: "-Owholemodule"
+      ENABLE_TESTABILITY: YES
 targets:
   NeutroGamma:
     type: application
@@ -45,6 +53,7 @@ targets:
         PRODUCT_NAME: NeutroGamma
         SWIFT_VERSION: "5.0"
         ALWAYS_SEARCH_USER_PATHS: NO
+        ENABLE_TESTABILITY: YES
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Neutro Gamma
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
