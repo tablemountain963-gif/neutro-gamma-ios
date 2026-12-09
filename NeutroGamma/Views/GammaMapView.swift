@@ -13,7 +13,7 @@ struct GammaMapView: View {
             if store.ladder?.availability == .overnightMissingMap {
                 placeholder("This overnight payload has no 0DTE map. The stored record is missing z and gamma_scope, so the ladder stays empty.")
             } else if (store.ladder?.rows.isEmpty ?? true) {
-                placeholder(store.footnote.isEmpty ? "Waiting for a 0DTE capture." : store.footnote)
+                placeholder("Waiting for a 0DTE capture for \(store.symbol).")
             } else {
                 ladder
             }
@@ -39,7 +39,7 @@ struct GammaMapView: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.trailing, 16)
-                .padding(.bottom, store.replay.count > 1 ? 52 : 12)
+                .padding(.bottom, store.replay.count > 1 ? 168 : 116)
             }
         }
     }
@@ -47,7 +47,7 @@ struct GammaMapView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                keyPill("SPOT", spotValue, id: "spot", tint: .white)
+                keyPill("SPOT", Fmt.px(store.displaySpot), id: "spot", tint: .white, subtitle: spotChange)
                 keyPill("FLIP", store.quotedFlip.primaryText, id: "flip", tint: Theme.text1, tag: store.quotedFlip.sourceTag)
                 if let call = store.ladder?.callWall {
                     keyPill("CALL", "\(Fmt.px(call, 0)) C", id: "k\(call)", tint: Theme.sky)
@@ -57,12 +57,8 @@ struct GammaMapView: View {
                 }
             }
             HStack {
-                Text(store.phase.rawValue).font(Theme.sans(10, .bold)).foregroundStyle(Theme.text3)
                 Spacer()
                 Text(store.captureLabel).font(Theme.mono(10)).foregroundStyle(Theme.text3)
-            }
-            if !store.footnote.isEmpty {
-                Text(store.footnote).font(Theme.sans(11)).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
             }
             if let scrubStrike { scrubBanner(scrubStrike) }
         }
@@ -71,10 +67,9 @@ struct GammaMapView: View {
         .background(Theme.canvas.opacity(0.94))
     }
 
-    private var spotValue: String {
-        let px = Fmt.px(store.displaySpot)
-        if store.dayChange.isTrusted { return px + " " + store.dayChange.headline }
-        return px
+    private var spotChange: String? {
+        guard let points = store.dayChange.points else { return nil }
+        return Fmt.sgn(points)
     }
 
     private var columnHeader: some View {
@@ -119,9 +114,9 @@ struct GammaMapView: View {
                     }
                 }
                 .padding(.horizontal, 8)
-                .padding(.bottom, 24)
                 .coordinateSpace(name: "ladder")
             }
+            .clearsDock()
             .refreshable { await store.forceRefresh() }
             .onAppear { proxy.scrollTo("spot", anchor: .center) }
             .onChange(of: store.symbol) { _, _ in proxy.scrollTo("spot", anchor: .center) }
@@ -271,10 +266,13 @@ struct GammaMapView: View {
         }
     }
 
-    private func keyPill(_ title: String, _ value: String, id: String, tint: Color, tag: String? = nil) -> some View {
+    private func keyPill(_ title: String, _ value: String, id: String, tint: Color, tag: String? = nil, subtitle: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(title).font(Theme.sans(9, .bold)).tracking(0.6).foregroundStyle(Theme.text3)
-            Text(value).font(Theme.mono(12, .semibold)).foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.7)
+            Text(value).font(Theme.mono(13, .semibold)).foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.8)
+            if let subtitle {
+                Text(subtitle).font(Theme.mono(11, .semibold)).foregroundStyle(subtitle.hasPrefix("-") || subtitle.hasPrefix("−") ? Theme.coral : Theme.emerald).lineLimit(1).minimumScaleFactor(0.8)
+            }
             if let tag {
                 Text(tag).font(Theme.sans(8.5)).foregroundStyle(Theme.text3).lineLimit(1)
                     .padding(.horizontal, 4)

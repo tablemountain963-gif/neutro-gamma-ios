@@ -13,6 +13,21 @@ enum DeskWords {
             return raw.replacingOccurrences(of: "_", with: " ").capitalized
         }
     }
+
+    static func clean(_ text: String) -> String {
+        text.replacingOccurrences(of: "…[truncated for fixture]", with: "…")
+            .replacingOccurrences(of: "[truncated for fixture]", with: "")
+            .replacingOccurrences(of: "...[truncated for fixture]", with: "…")
+    }
+
+    static func signalTitle(_ card: [String: JSONValue]) -> String {
+        if let title = card["title"]?.stringValue, !title.isEmpty { return clean(title) }
+        let symbol = card["symbol"]?.stringValue ?? ""
+        let setup = phrase(card["type"]?.stringValue ?? card["setup"]?.stringValue ?? card["mode"]?.stringValue)
+        let side = card["option"]?["right"]?.stringValue.map { $0.capitalized }
+            ?? (card["dir"]?.doubleValue.map { $0 < 0 ? "Put" : "Call" })
+        return [symbol, setup, side].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
 }
 
 extension JSONValue {
@@ -51,7 +66,7 @@ struct SignalsView: View {
                                 Spacer()
                                 Text(DeskWords.phrase(card["mode"]?.stringValue ?? card["type"]?.stringValue)).font(Theme.sans(11, .bold)).foregroundStyle(Theme.text3)
                             }
-                            Text(card["title"]?.display() ?? "Signal").font(Theme.sans(16, .semibold)).foregroundStyle(Theme.text1)
+                            Text(DeskWords.signalTitle(card)).font(Theme.sans(16, .semibold)).foregroundStyle(Theme.text1)
                             HStack {
                                 Text(card["confidence"].map { "conf \($0.display())" } ?? "").font(Theme.mono(12)).foregroundStyle(Theme.text2)
                                 if let plan = card["plan"]?.object?["dir"]?.display() {
@@ -67,6 +82,7 @@ struct SignalsView: View {
                 .padding(14)
             }
         }
+        .clearsDock()
         .refreshable { await store.forceRefresh() }
     }
 
@@ -109,6 +125,7 @@ struct TradesView: View {
             .padding(14)
             .accessibilityIdentifier("screen-trades")
         }
+        .clearsDock()
         .refreshable { await store.forceRefresh() }
     }
 
@@ -156,19 +173,20 @@ struct ModuleView: View {
             }
             .padding(16)
         }
+        .clearsDock()
         .refreshable { await store.forceRefresh() }
     }
 
     @ViewBuilder private var moduleBody: some View {
         switch module {
         case .shadows: shadowsCard
-        case .uoa: noteCard(store.payload("uoa"), title: "Unusual options", empty: "No unusual-options print for this session.")
+        case .uoa: uoaCard
         case .pnl: pnl
         case .learning: learningCard
-        case .research: noteCard(store.payload("research"), title: "Research", empty: "No research bundle for this session.")
+        case .research: researchCard
         case .belief: beliefCard
         case .review: reviewCard
-        case .book: noteCard(store.payload("strategy_book"), title: "Strategy book", empty: "No strategy book yet. It is built after the close.")
+        case .book: bookCard
         case .context: contextCard
         }
     }
@@ -218,21 +236,51 @@ struct ModuleView: View {
         }
     }
 
-    private var beliefCard: some View {
-        let status = store.payload("t226_status")?["tradier"]?.stringValue
-        return VStack(alignment: .leading, spacing: 6) {
-            Text("Belief, landing zones and defense run with the live session.").font(Theme.sans(14)).foregroundStyle(Theme.text2)
-            if let status { Text("Quote feed \(status)").font(Theme.mono(13)).foregroundStyle(Theme.text1) }
+    private var uoaCard: some View {
+        let enabled = store.payload("uoa")?["status"]?["enabled"]?.bool == true
+        return EmptyDesk(
+            title: "Unusual options",
+            message: enabled
+                ? "Prints for SPY, QQQ and IWM show up here while the regular session is open."
+                : "This watch is off. When it is armed, SPY, QQQ and IWM prints from the regular session show up here. Nothing is listed right now."
+        )
+    }
+
+    private var researchCard: some View {
+        let root = store.payload("research")
+        let days = root?["n_days"]?.doubleValue
+        let findings = root?["findings"]?.arrayValue?.compactMap(\.stringValue).map(DeskWords.clean) ?? []
+        return VStack(alignment: .leading, spacing: 8) {
+            EmptyDesk(
+                title: "Research library",
+                message: days.map { "\($0.formatted(.number.precision(.fractionLength(0)))) sessions are on file. Live scores for the day start at the 9:30 AM ET open." }
+                    ?? "The research library publishes after the close. Live scores start at the next 9:30 AM ET open."
+            )
+            ForEach(Array(findings.prefix(3).enumerated()), id: \.offset) { _, line in
+                Text(line).font(Theme.sans(13)).foregroundStyle(Theme.text2)
+            }
         }
-        .padding(14).card()
+    }
+
+    private var beliefCard: some View {
+        EmptyDesk(
+            title: "Belief",
+            message: "Landing zones and defense publish with the live session, Monday to Friday from 8:30 AM to 4:15 PM ET. After the close and on weekends this card stays quiet."
+        )
     }
 
     private var reviewCard: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Nightly review").font(Theme.sans(14, .semibold)).foregroundStyle(Theme.text1)
-            Text("The self-review and game plan are written after the close. Nothing is shown as a raw field list.").font(Theme.sans(13)).foregroundStyle(Theme.text2)
-        }
-        .padding(14).card()
+        EmptyDesk(
+            title: "Nightly review",
+            message: "The self-review and the next session's game plan are written after the close. They show up here the following morning."
+        )
+    }
+
+    private var bookCard: some View {
+        EmptyDesk(
+            title: "Strategy book",
+            message: "The book is built after the close. It lists the rules for the next session. Nothing is published for tonight yet."
+        )
     }
 
     private var learningCard: some View {
@@ -282,7 +330,8 @@ struct ModuleView: View {
 
     private func markdownText(_ raw: String) -> AttributedString {
         let stripped = raw.replacingOccurrences(of: #"!\[[^\]]*\]\([^)]*\)"#, with: "", options: .regularExpression)
-        return (try? AttributedString(markdown: stripped)) ?? AttributedString(stripped)
+        let cleaned = DeskWords.clean(stripped)
+        return (try? AttributedString(markdown: cleaned)) ?? AttributedString(cleaned)
     }
 
     private var pnl: some View {
@@ -303,6 +352,20 @@ struct ModuleView: View {
             }
         }
         .padding(14)
+        .card()
+    }
+}
+
+struct EmptyDesk: View {
+    var title: String
+    var message: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(Theme.sans(15, .semibold)).foregroundStyle(Theme.text1)
+            Text(message).font(Theme.sans(14)).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
         .card()
     }
 }

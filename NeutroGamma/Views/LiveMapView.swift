@@ -16,16 +16,13 @@ struct LiveMapView: View {
                 bento
                 levels
                 positions
-                if !store.footnote.isEmpty {
-                    Text(store.footnote).font(Theme.sans(12)).foregroundStyle(Theme.text3)
-                }
                 Text(GEXUnits.caption).font(Theme.sans(11)).foregroundStyle(Theme.text3)
                 }
             }
             .padding(14)
             .accessibilityIdentifier("screen-live")
-            .padding(.bottom, 12)
         }
+        .clearsDock()
         .refreshable { await store.forceRefresh() }
     }
 
@@ -131,7 +128,7 @@ struct LiveMapView: View {
                     Text(Fmt.etTime(points.last?.t)).font(Theme.mono(10)).foregroundStyle(Theme.text3)
                 }
             } else {
-                Text("No session bars match this snapshot.").font(Theme.sans(12)).foregroundStyle(Theme.text3).frame(height: 48, alignment: .leading)
+                Text(sparkEmpty).font(Theme.sans(12)).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -139,6 +136,14 @@ struct LiveMapView: View {
     private var sessionUp: Bool {
         guard let first = sparkPoints.first?.close, let last = sparkPoints.last?.close else { return true }
         return last >= first
+    }
+
+    private var sparkEmpty: String {
+        let bars = store.bars?.bars ?? []
+        if bars.count < 2 {
+            return "No 1-minute bars with this capture. The sparkline returns at the next regular session."
+        }
+        return "These bars are from another session, so the sparkline stays hidden."
     }
 
     private var sparkPoints: [SparkPoint] {

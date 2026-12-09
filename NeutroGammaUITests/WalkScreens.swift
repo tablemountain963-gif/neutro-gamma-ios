@@ -20,9 +20,15 @@ final class WalkScreens: XCTestCase {
         }
         XCTAssertTrue(app.staticTexts["Sample tape"].waitForExistence(timeout: 5))
 
+        app.buttons["tab-more"].tap()
+        XCTAssertTrue(app.buttons["more-shadows"].waitForExistence(timeout: 8))
+        shot(app, name: "more-menu")
+
         let modules = ["shadows", "uoa", "pnl", "learning", "research", "belief", "review", "book", "context"]
         for module in modules {
-            app.buttons["tab-more"].tap()
+            if module != modules[0] {
+                app.buttons["tab-more"].tap()
+            }
             let item = app.buttons["more-\(module)"]
             XCTAssertTrue(item.waitForExistence(timeout: 8))
             item.tap()
