@@ -239,6 +239,9 @@ final class WalkScreens: XCTestCase {
     private func assertClearsDock(_ app: XCUIApplication, endID: String, dockID: String) {
         let end = app.descendants(matching: .any).matching(identifier: endID).firstMatch
         let dock = app.buttons[dockID]
+        let titleID = endID.replacingOccurrences(of: "screen-end-", with: "screen-")
+        let title = app.descendants(matching: .any).matching(identifier: titleID).firstMatch
+        if title.waitForExistence(timeout: 2) { title.tap() }
         var swipes = 0
         while swipes < 24 && (!end.exists || end.frame.maxY > dock.frame.minY - 4) {
             app.swipeUp(velocity: .fast)

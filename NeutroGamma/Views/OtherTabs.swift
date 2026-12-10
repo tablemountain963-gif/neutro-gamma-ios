@@ -380,25 +380,32 @@ struct ModuleView: View {
     var module: MoreModule
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                Button("More") { store.page = .moreList }
-                    .font(Theme.sans(15, .semibold)).foregroundStyle(Theme.goldPale)
-                FeedStatusCard()
-                Text(module.title)
-                    .font(Theme.sans(28, .bold))
-                    .foregroundStyle(Theme.text1)
-                    .accessibilityIdentifier("screen-\(module.rawValue)")
-                moduleBody
-                if module == .shadows {
-                    Text("Strategy changes stay on the desk. This app does not send orders.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Button("More") { store.page = .moreList }
+                        .font(Theme.sans(15, .semibold)).foregroundStyle(Theme.goldPale)
+                    FeedStatusCard()
+                    Text(module.title)
+                        .font(Theme.sans(28, .bold))
+                        .foregroundStyle(Theme.text1)
+                        .accessibilityIdentifier("screen-\(module.rawValue)")
+                        .onTapGesture {
+                            guard ProcessInfo.processInfo.arguments.contains("-uitest") else { return }
+                            proxy.scrollTo("screen-end-\(module.rawValue)", anchor: UnitPoint(x: 0.5, y: 0.4))
+                        }
+                    moduleBody
+                    if module == .shadows {
+                        Text("Strategy changes stay on the desk. This app does not send orders.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
+                    }
+                    ScreenTail(id: "screen-end-\(module.rawValue)")
+                        .id("screen-end-\(module.rawValue)")
                 }
-                ScreenTail(id: "screen-end-\(module.rawValue)")
+                .padding(16)
             }
-            .padding(16)
+            .clearsDock()
+            .refreshable { await store.forceRefresh() }
         }
-        .clearsDock()
-        .refreshable { await store.forceRefresh() }
     }
 
     private func quality(_ title: String, _ value: String) -> some View {
