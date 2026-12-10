@@ -30,23 +30,23 @@ final class WalkScreens: XCTestCase {
                 XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'the box'")).firstMatch.exists)
             }
             if tab == "tab-gamma" {
-                let column = app.staticTexts["NET GEX · Δ"]
+                let column = app.descendants(matching: .any)["gamma-columns"]
                 XCTAssertTrue(column.waitForExistence(timeout: 6))
-                let dockTop = app.buttons["tab-gamma"].frame.minY
-                for _ in 0..<4 { app.swipeDown() }
-                let topStrikes = visibleStrikes(app)
-                XCTAssertFalse(topStrikes.isEmpty, "Gamma ladder did not expose a tappable strike row")
-                let underHeader = topStrikes.filter { $0.frame.maxY > column.frame.maxY }
-                guard let top = underHeader.min(by: { $0.frame.minY < $1.frame.minY }) else {
-                    XCTFail("No strike below the column header. Header \(column.frame)")
-                    return
+                let dock = app.buttons["tab-gamma"]
+                let first = app.descendants(matching: .any)["ladder-first"]
+                XCTAssertTrue(first.waitForExistence(timeout: 6))
+                for _ in 0..<8 {
+                    if first.isHittable && first.frame.minY >= column.frame.maxY { break }
+                    app.swipeDown()
                 }
-                XCTAssertGreaterThanOrEqual(top.frame.minY + 6, column.frame.maxY, "Top strike is clipped under the column header. Header \(column.frame) strike \(top.frame) \(top.label)")
-                for _ in 0..<6 { app.swipeUp() }
-                let bottomStrikes = visibleStrikes(app)
-                if let bottom = bottomStrikes.max(by: { $0.frame.maxY < $1.frame.maxY }) {
-                    XCTAssertLessThanOrEqual(bottom.frame.maxY, dockTop - 4, "A strike row sits under the tab bar")
+                XCTAssertGreaterThanOrEqual(first.frame.minY, column.frame.maxY, "First strike minY \(first.frame.minY) is above the column header maxY \(column.frame.maxY)")
+                let last = app.descendants(matching: .any)["ladder-last"]
+                XCTAssertTrue(last.waitForExistence(timeout: 6))
+                for _ in 0..<8 {
+                    if last.isHittable && last.frame.maxY <= dock.frame.minY { break }
+                    app.swipeUp()
                 }
+                XCTAssertLessThanOrEqual(last.frame.maxY, dock.frame.minY, "Last strike maxY \(last.frame.maxY) is below the tab bar minY \(dock.frame.minY)")
             }
             if tab == "tab-trades" {
                 XCTAssertTrue(app.buttons["Share CSV"].waitForExistence(timeout: 6))
@@ -94,12 +94,6 @@ final class WalkScreens: XCTestCase {
 
     func testLiveWalkNeedsDashboardSecret() throws {
         throw XCTSkip("Live screenshots need the NEUTRO_DASHBOARD_PASSWORD repository secret. This run walks the demo tape only. The password is never stored in the app.")
-    }
-
-    private func visibleStrikes(_ app: XCUIApplication) -> [XCUIElement] {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Strike '")).allElementsBoundByIndex.filter {
-            $0.isHittable && $0.frame.height > 8 && $0.frame.minY > 80
-        }
     }
 
     private func shot(_ app: XCUIApplication, name: String) {

@@ -11,7 +11,6 @@ struct GammaMapView: View {
             FeedStatusCard().padding(.horizontal, 12).padding(.top, 8)
             GammaKpiStrip().padding(.top, 6)
             header
-            columnHeader
             if store.ladder?.availability == .overnightMissingMap {
                 placeholder("This overnight payload has no 0DTE map. The stored record is missing z and gamma_scope, so the ladder stays empty.")
             } else if (store.ladder?.rows.isEmpty ?? true) {
@@ -111,23 +110,36 @@ struct GammaMapView: View {
         .font(Theme.sans(9.5, .bold))
         .foregroundStyle(Theme.text3)
         .padding(.horizontal, 12)
-        .padding(.bottom, 6)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(Theme.canvas)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("gamma-columns")
+    }
+
+    private var firstStrikeID: String? {
+        items.first { if case .strike = $0 { return true } else { return false } }?.id
+    }
+
+    private var lastStrikeID: String? {
+        items.last { if case .strike = $0 { return true } else { return false } }?.id
     }
 
     private var ladder: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 2) {
-                    Color.clear.frame(height: 24)
-                    ForEach(items) { item in
-                        row(item).id(item.id)
+                LazyVStack(spacing: 2, pinnedViews: [.sectionHeaders]) {
+                    Section {
+                        ForEach(items) { item in
+                            identified(item).id(item.id)
+                        }
+                    } header: {
+                        columnHeader
                     }
-                    Color.clear.frame(height: 120)
                 }
                 .padding(.horizontal, 8)
                 .coordinateSpace(name: "ladder")
             }
-            .clipped()
             .clearsDock()
             .refreshable { await store.forceRefresh() }
             .onAppear { proxy.scrollTo("spot", anchor: .center) }
@@ -230,6 +242,16 @@ struct GammaMapView: View {
 
     private var maxAbs: Double {
         max(visibleRows.map { abs($0.gex ?? 0) }.max() ?? 1, 1)
+    }
+
+    @ViewBuilder private func identified(_ item: LadderItem) -> some View {
+        if item.id == firstStrikeID {
+            row(item).accessibilityIdentifier("ladder-first")
+        } else if item.id == lastStrikeID {
+            row(item).accessibilityIdentifier("ladder-last")
+        } else {
+            row(item)
+        }
     }
 
     @ViewBuilder private func row(_ item: LadderItem) -> some View {
