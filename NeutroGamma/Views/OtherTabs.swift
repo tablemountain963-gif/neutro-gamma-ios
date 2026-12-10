@@ -267,11 +267,9 @@ struct TradesView: View {
             }
             Text("Mark \(Fmt.px(row.markMid)) · Entry \(Fmt.px(row.entryMid)) · peak \(peakText(row))")
                 .font(Theme.sans(12)).foregroundStyle(Theme.text2)
-            HStack {
-                Text("Stop \(Fmt.px(row.stop))").font(Theme.mono(12)).foregroundStyle(Theme.coral)
-                Spacer()
-                Text("Target \(Fmt.px(row.target))").font(Theme.mono(12)).foregroundStyle(Theme.teal)
-            }
+            Text("Stop \(Fmt.px(row.stop)) · target \(Fmt.px(row.target)) · spot \(Fmt.px(row.spot)) · peak \(peakText(row))")
+                .font(Theme.mono(12))
+                .foregroundStyle(Theme.text2)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("open-trade")
