@@ -20,12 +20,17 @@ struct SessionPriceChart: View {
             if candles.count > 1 {
                 Chart {
                     ForEach(candles) { bar in
-                        CandlestickMark(
+                        RuleMark(
                             x: .value("Time", bar.date),
-                            open: .value("Open", bar.o),
-                            high: .value("High", bar.h),
-                            low: .value("Low", bar.l),
-                            close: .value("Close", bar.c)
+                            yStart: .value("Low", bar.l),
+                            yEnd: .value("High", bar.h)
+                        )
+                        .foregroundStyle(bar.c >= bar.o ? Theme.teal : Theme.coral)
+                        .lineStyle(StrokeStyle(lineWidth: 1))
+                        RectangleMark(
+                            x: .value("Time", bar.date),
+                            yStart: .value("Body low", min(bar.o, bar.c)),
+                            yEnd: .value("Body high", max(bar.o, bar.c))
                         )
                         .foregroundStyle(bar.c >= bar.o ? Theme.teal : Theme.coral)
                     }
