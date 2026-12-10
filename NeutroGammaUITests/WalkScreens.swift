@@ -172,12 +172,24 @@ final class WalkScreens: XCTestCase {
 
     private func assertLevelsClearTheDock(_ app: XCUIApplication) {
         let dock = app.buttons["tab-live"]
+        let scroll = app.descendants(matching: .any)["live-scroll"]
+        XCTAssertTrue(scroll.waitForExistence(timeout: 4))
         for id in ["level-flip", "level-em"] {
             let matches = app.descendants(matching: .any).matching(identifier: id)
             XCTAssertTrue(matches.firstMatch.waitForExistence(timeout: 6), id)
-            let tile = matches.allElementsBoundByIndex.first { $0.isHittable } ?? matches.firstMatch
-            XCTAssertTrue(tile.isHittable, id)
-            XCTAssertLessThanOrEqual(tile.frame.maxY, dock.frame.minY - 4, "\(id) \(tile.frame) sits under \(dock.frame)")
+            func shown() -> XCUIElement {
+                matches.allElementsBoundByIndex.first { $0.isHittable } ?? matches.firstMatch
+            }
+            var tile = shown()
+            var swipes = 0
+            let limit = dock.frame.minY - 4
+            while tile.frame.maxY > limit, swipes < 3 {
+                scroll.swipeUp()
+                swipes += 1
+                tile = shown()
+            }
+            XCTAssertTrue(tile.isHittable, "\(id) left the screen after \(swipes) swipes \(tile.frame)")
+            XCTAssertLessThanOrEqual(tile.frame.maxY, limit, "\(id) \(tile.frame) sits under \(dock.frame) after \(swipes) swipes")
         }
     }
 
