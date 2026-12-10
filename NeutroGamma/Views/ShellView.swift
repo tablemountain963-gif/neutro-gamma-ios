@@ -287,19 +287,19 @@ struct MoreListView: View {
                 Text("Performance, model and research. Everything here is read-only.")
                     .font(Theme.sans(15)).foregroundStyle(Theme.text2)
                 group("PERFORMANCE", [
-                    (.pnl, "No graded index trades yet"),
-                    (.shadows, shadowLine),
-                    (.uoa, "Scanner off · index prints only")
+                    AnyView(moreRow(.pnl, "No graded index trades yet")),
+                    AnyView(moreRow(.shadows, shadowLine)),
+                    AnyView(moreRow(.uoa, "Scanner off · index prints only"))
                 ])
                 group("MODEL", [
-                    (.belief, "Regime odds for \(store.symbol)"),
-                    (.review, "Written after the close"),
-                    (.learning, "Graded ideas for the index book")
+                    AnyView(moreRow(.belief, "Regime odds for \(store.symbol)")),
+                    AnyView(moreRow(.review, "Written after the close")),
+                    AnyView(moreRow(.learning, "Graded ideas for the index book"))
                 ])
                 group("RESEARCH", [
-                    (.research, "Sessions on file · live scores at the open"),
-                    (.book, "Rules for the next session"),
-                    (.context, "Zones and the closing map")
+                    AnyView(moreRow(.research, "Sessions on file · live scores at the open")),
+                    AnyView(moreRow(.book, "Rules for the next session")),
+                    AnyView(moreRow(.context, "Zones and the closing map"))
                 ])
             }
             .padding(16)
@@ -314,36 +314,35 @@ struct MoreListView: View {
         return "Paper book · nothing is an order"
     }
 
-    private func group(_ title: String, _ rows: [(MoreModule, String)]) -> some View {
+    private func moreRow(_ module: MoreModule, _ subtitle: String) -> some View {
+        Button { store.page = .module(module) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "circle.grid.2x2")
+                    .frame(width: 36, height: 36)
+                    .foregroundStyle(Theme.goldPale)
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(NG2.hairGold, lineWidth: 0.5))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(module == .uoa ? "Unusual options" : (module == .book ? "Strategy book" : module.title))
+                        .font(Theme.sans(16, .semibold)).foregroundStyle(Theme.text1)
+                    Text(subtitle).font(Theme.sans(13)).foregroundStyle(Theme.text3).lineLimit(1)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(Theme.text3)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("more-\(module.rawValue)")
+    }
+
+    private func group(_ title: String, _ rows: [AnyView]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(Theme.sans(11, .bold)).tracking(1.2).foregroundStyle(Theme.goldPale)
-            VStack(spacing: 0) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                    let module = row.0
-                    Button { store.page = .module(module) } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: "circle.grid.2x2")
-                                .frame(width: 36, height: 36)
-                                .foregroundStyle(Theme.goldPale)
-                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(NG2.hairGold, lineWidth: 0.5))
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(module == .uoa ? "Unusual options" : (module == .book ? "Strategy book" : module.title))
-                                    .font(Theme.sans(16, .semibold)).foregroundStyle(Theme.text1)
-                                Text(row.1).font(Theme.sans(13)).foregroundStyle(Theme.text3).lineLimit(1)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right").foregroundStyle(Theme.text3)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("more-\(module.rawValue)")
-                    if index < rows.count - 1 { Divider().overlay(NG2.hair) }
-                }
-            }
-            .background(NG2.l1, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(NG2.hair, lineWidth: 0.5))
+            VStack(spacing: 8) { ForEach(0..<rows.count, id: \.self) { rows[$0] } }
+                .padding(.vertical, 4)
+                .background(NG2.l1, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18).stroke(NG2.hair, lineWidth: 0.5))
         }
     }
 }

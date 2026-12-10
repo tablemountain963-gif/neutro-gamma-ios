@@ -30,6 +30,7 @@ final class WalkScreens: XCTestCase {
             if module != modules[0] {
                 app.buttons["tab-more"].tap()
             }
+            if module == "belief" { app.swipeUp() }
             let item = app.buttons["more-\(module)"]
             XCTAssertTrue(item.waitForExistence(timeout: 8))
             item.tap()
