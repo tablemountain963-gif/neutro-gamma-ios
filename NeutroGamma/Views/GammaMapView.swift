@@ -337,6 +337,66 @@ struct GammaMapView: View {
         .padding(28)
         .frame(maxHeight: .infinity)
     }
+
+    private var ladderLines: [String] {
+        guard let text = store.gmap?.ladder?.text, !text.isEmpty else { return [] }
+        return text.split(separator: " · ").map { String($0) }
+    }
+
+    private var touchLines: [TouchLine] {
+        (store.gmap?.touch ?? []).enumerated().map { index, row in
+            TouchLine(id: index, name: row.name?.capitalized ?? "Level", price: Fmt.px(row.level, 0), touch: percent(row.touch, "touch"), close: percent(row.closeBeyond, "close"))
+        }
+    }
+
+    private func percent(_ value: Double?, _ label: String) -> String {
+        guard let value else { return "—" }
+        return "\(Int((value * 100).rounded()))% \(label)"
+    }
+
+    private var touchSheet: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    touchIntro
+                    ForEach(touchLines) { row in
+                        HStack {
+                            Text(row.name).font(Theme.sans(13, .semibold)).foregroundStyle(Theme.text1).frame(width: 72, alignment: .leading)
+                            Text(row.price).font(Theme.mono(13)).foregroundStyle(Theme.text2)
+                            Spacer()
+                            Text(row.touch).font(Theme.mono(12)).foregroundStyle(Theme.goldPale)
+                            Text(row.close).font(Theme.mono(12)).foregroundStyle(Theme.text3)
+                        }
+                    }
+                    Text("Touch is the chance price reaches the level by the close. Close is the chance it finishes beyond it. Display only.")
+                        .font(Theme.sans(12)).foregroundStyle(Theme.text3)
+                }
+                .padding(16)
+            }
+            .background(Theme.canvas)
+            .navigationTitle("Levels")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { showTouch = false } } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    @ViewBuilder private var touchIntro: some View {
+        if !ladderLines.isEmpty {
+            Text("IF / THEN").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
+            ForEach(ladderLines, id: \.self) { line in
+                Text(line).font(Theme.mono(13)).foregroundStyle(Theme.text1)
+            }
+        }
+        if let strike = store.gmap?.gate?.k {
+            Text("Gate \(Fmt.px(strike, 0)) is the first large node between price and the King.")
+                .font(Theme.sans(12)).foregroundStyle(Theme.text2)
+        }
+        Text("TOUCH BY THE CLOSE").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3).padding(.top, 8)
+        if touchLines.isEmpty {
+            Text("Touch odds publish with the gamma map.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
+        }
+    }
 }
 
 enum LadderItem: Identifiable {
@@ -486,62 +546,6 @@ struct StrikeRowView: View {
         } else {
             Text("·").font(Theme.mono(11)).foregroundStyle(Theme.text3)
         }
-    }
-
-    private var ladderLines: [String] {
-        guard let text = store.gmap?.ladder?.text, !text.isEmpty else { return [] }
-        return text.split(separator: " · ").map { String($0) }
-    }
-
-    private var touchLines: [TouchLine] {
-        (store.gmap?.touch ?? []).enumerated().map { index, row in
-            TouchLine(id: index, name: row.name?.capitalized ?? "Level", price: Fmt.px(row.level, 0), touch: percent(row.touch, "touch"), close: percent(row.closeBeyond, "close"))
-        }
-    }
-
-    private func percent(_ value: Double?, _ label: String) -> String {
-        guard let value else { return "—" }
-        return "\(Int((value * 100).rounded()))% \(label)"
-    }
-
-    private var touchSheet: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    if !ladderLines.isEmpty {
-                        Text("IF / THEN").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
-                        ForEach(ladderLines, id: \.self) { line in
-                            Text(line).font(Theme.mono(13)).foregroundStyle(Theme.text1)
-                        }
-                    }
-                    if let strike = store.gmap?.gate?.k {
-                        Text("Gate \(Fmt.px(strike, 0)) is the first large node between price and the King.")
-                            .font(Theme.sans(12)).foregroundStyle(Theme.text2)
-                    }
-                    Text("TOUCH BY THE CLOSE").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3).padding(.top, 8)
-                    if touchLines.isEmpty {
-                        Text("Touch odds publish with the gamma map.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
-                    }
-                    ForEach(touchLines) { row in
-                        HStack {
-                            Text(row.name).font(Theme.sans(13, .semibold)).foregroundStyle(Theme.text1).frame(width: 72, alignment: .leading)
-                            Text(row.price).font(Theme.mono(13)).foregroundStyle(Theme.text2)
-                            Spacer()
-                            Text(row.touch).font(Theme.mono(12)).foregroundStyle(Theme.goldPale)
-                            Text(row.close).font(Theme.mono(12)).foregroundStyle(Theme.text3)
-                        }
-                    }
-                    Text("Touch is the chance price reaches the level by the close. Close is the chance it finishes beyond it. Display only.")
-                        .font(Theme.sans(12)).foregroundStyle(Theme.text3)
-                }
-                .padding(16)
-            }
-            .background(Theme.canvas)
-            .navigationTitle("Levels")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { showTouch = false } } }
-        }
-        .presentationDetents([.medium, .large])
     }
 }
 
