@@ -249,11 +249,18 @@ final class WalkScreens: XCTestCase {
     private func reveal(_ app: XCUIApplication, identifier: String) -> XCUIElement {
         let query = app.descendants(matching: .any).matching(identifier: identifier)
         let scroll = app.descendants(matching: .any).matching(identifier: "live-scroll").firstMatch
-        for _ in 0..<12 {
+        for _ in 0..<14 {
             if let visible = query.allElementsBoundByIndex.first(where: \.isHittable) { return visible }
-            if scroll.exists { scroll.swipeUp(velocity: .fast) } else { app.swipeUp(velocity: .fast) }
+            if scroll.exists {
+                // Drag from the hero. A swipe through the middle hits the sparkline, which keeps the drag.
+                let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42))
+                let end = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
+                start.press(forDuration: 0.05, thenDragTo: end)
+            } else {
+                app.swipeUp(velocity: .fast)
+            }
         }
-        XCTAssertTrue(query.firstMatch.waitForExistence(timeout: 4), identifier)
+        XCTAssertTrue(query.firstMatch.waitForExistence(timeout: 4), "\(identifier) missing. PRICE exists: \(app.staticTexts["PRICE"].exists)")
         return query.firstMatch
     }
 
