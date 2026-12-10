@@ -34,12 +34,14 @@ final class WalkScreens: XCTestCase {
             }
             shot(app, name: tab)
             if tab == "tab-live" {
-                let price = reveal(app, identifier: "chart-price")
+                let price = scrollLive(app, until: "PRICE")
                 shot(app, name: "tab-live-charts")
-                XCTAssertTrue(price.label.contains("scaled from"), price.label)
-                XCTAssertFalse(price.label.contains("0.00"), price.label)
-                XCTAssertTrue(price.label.contains("719"), price.label)
-                _ = reveal(app, identifier: "chart-timeline")
+                XCTAssertTrue(price.isHittable, "PRICE chart is not on screen")
+                let scale = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Price scaled'")).firstMatch
+                XCTAssertTrue(scale.waitForExistence(timeout: 4), "Price scale caption missing")
+                XCTAssertFalse(scale.label.contains("0.00"), scale.label)
+                XCTAssertTrue(scale.label.contains("719"), scale.label)
+                _ = scrollLive(app, until: "NET GEX")
                 shot(app, name: "tab-live-path")
                 assertClearsDock(app, endID: "screen-end-live", dockID: "tab-live")
             }
@@ -246,22 +248,21 @@ final class WalkScreens: XCTestCase {
     }
 
     @discardableResult
-    private func reveal(_ app: XCUIApplication, identifier: String) -> XCUIElement {
-        let query = app.descendants(matching: .any).matching(identifier: identifier)
-        let scroll = app.descendants(matching: .any).matching(identifier: "live-scroll").firstMatch
-        for _ in 0..<14 {
-            if let visible = query.allElementsBoundByIndex.first(where: \.isHittable) { return visible }
-            if scroll.exists {
-                // Drag from the hero. A swipe through the middle hits the sparkline, which keeps the drag.
-                let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42))
-                let end = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
-                start.press(forDuration: 0.05, thenDragTo: end)
+    private func scrollLive(_ app: XCUIApplication, until title: String) -> XCUIElement {
+        let target = app.staticTexts[title]
+        let anchor = app.staticTexts["SPDR S&P 500 ETF"]
+        for _ in 0..<16 {
+            if target.exists && target.isHittable { return target }
+            if anchor.exists {
+                let start = anchor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 10))
+                let end = anchor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1))
+                start.press(forDuration: 0.02, thenDragTo: end)
             } else {
                 app.swipeUp(velocity: .fast)
             }
         }
-        XCTAssertTrue(query.firstMatch.waitForExistence(timeout: 4), "\(identifier) missing. PRICE exists: \(app.staticTexts["PRICE"].exists)")
-        return query.firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 4), title)
+        return target
     }
 
     private func shot(_ app: XCUIApplication, name: String) {
