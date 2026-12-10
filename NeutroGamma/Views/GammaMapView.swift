@@ -488,31 +488,47 @@ struct StrikeRowView: View {
         }
     }
 
+    private var ladderLines: [String] {
+        guard let text = store.gmap?.ladder?.text, !text.isEmpty else { return [] }
+        return text.split(separator: " · ").map { String($0) }
+    }
+
+    private var touchLines: [TouchLine] {
+        (store.gmap?.touch ?? []).enumerated().map { index, row in
+            TouchLine(id: index, name: row.name?.capitalized ?? "Level", price: Fmt.px(row.level, 0), touch: percent(row.touch, "touch"), close: percent(row.closeBeyond, "close"))
+        }
+    }
+
+    private func percent(_ value: Double?, _ label: String) -> String {
+        guard let value else { return "—" }
+        return "\(Int((value * 100).rounded()))% \(label)"
+    }
+
     private var touchSheet: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    if let text = store.gmap?.ladder?.text, !text.isEmpty {
+                    if !ladderLines.isEmpty {
                         Text("IF / THEN").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
-                        ForEach(text.split(separator: " · ").map(String.init), id: \.self) { line in
+                        ForEach(ladderLines, id: \.self) { line in
                             Text(line).font(Theme.mono(13)).foregroundStyle(Theme.text1)
                         }
                     }
-                    if let gate = store.gmap?.gate, let strike = gate.k {
+                    if let strike = store.gmap?.gate?.k {
                         Text("Gate \(Fmt.px(strike, 0)) is the first large node between price and the King.")
                             .font(Theme.sans(12)).foregroundStyle(Theme.text2)
                     }
                     Text("TOUCH BY THE CLOSE").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3).padding(.top, 8)
-                    if store.gmap?.touch.isEmpty != false {
+                    if touchLines.isEmpty {
                         Text("Touch odds publish with the gamma map.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
                     }
-                    ForEach(Array((store.gmap?.touch ?? []).enumerated()), id: \.offset) { _, row in
+                    ForEach(touchLines) { row in
                         HStack {
-                            Text(row.name?.capitalized ?? "Level").font(Theme.sans(13, .semibold)).foregroundStyle(Theme.text1).frame(width: 72, alignment: .leading)
-                            Text(Fmt.px(row.level, 0)).font(Theme.mono(13)).foregroundStyle(Theme.text2)
+                            Text(row.name).font(Theme.sans(13, .semibold)).foregroundStyle(Theme.text1).frame(width: 72, alignment: .leading)
+                            Text(row.price).font(Theme.mono(13)).foregroundStyle(Theme.text2)
                             Spacer()
-                            Text(row.touch.map { "\((Int(($0 * 100).rounded())))% touch" } ?? "—").font(Theme.mono(12)).foregroundStyle(Theme.goldPale)
-                            Text(row.closeBeyond.map { "\((Int(($0 * 100).rounded())))% close" } ?? "").font(Theme.mono(12)).foregroundStyle(Theme.text3)
+                            Text(row.touch).font(Theme.mono(12)).foregroundStyle(Theme.goldPale)
+                            Text(row.close).font(Theme.mono(12)).foregroundStyle(Theme.text3)
                         }
                     }
                     Text("Touch is the chance price reaches the level by the close. Close is the chance it finishes beyond it. Display only.")
@@ -527,6 +543,14 @@ struct StrikeRowView: View {
         }
         .presentationDetents([.medium, .large])
     }
+}
+
+private struct TouchLine: Identifiable {
+    let id: Int
+    let name: String
+    let price: String
+    let touch: String
+    let close: String
 }
 
 private struct LevelCopyGesture: ViewModifier {
