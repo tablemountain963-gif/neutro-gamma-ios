@@ -47,7 +47,6 @@ enum DeskWords {
         text = text.replacingOccurrences(of: " | ", with: " · ")
         text = text.replacingOccurrences(of: "trend_up", with: "trend up")
         text = text.replacingOccurrences(of: "trend volume", with: "trending volume")
-        if text.contains("_") { return phrase(text) }
         return text
     }
 

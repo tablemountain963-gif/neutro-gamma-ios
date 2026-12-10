@@ -335,7 +335,7 @@ struct DeskReview: View {
                 EmptyDesk(title: "Nightly review", message: "The self-review and the next session's game plan are written after the close.")
             }
             if let why = review?["why"]?.stringValue {
-                Text(why).font(Theme.sans(14)).foregroundStyle(Theme.text1)
+                Text(DeskWords.human(why)).font(Theme.sans(14)).foregroundStyle(Theme.text1)
             }
             if let happened = review?["happened"]?.object {
                 DeskCard(title: "WHAT HAPPENED") {
@@ -343,7 +343,7 @@ struct DeskReview: View {
                         if let row = happened[symbol] {
                             HStack {
                                 Text(symbol).font(Theme.sans(15, .semibold)).foregroundStyle(Theme.text1)
-                                Text(row["label"]?.stringValue ?? "").font(Theme.sans(13)).foregroundStyle(Theme.text2)
+                                Text(DeskWords.phrase(row["label"]?.stringValue)).font(Theme.sans(13)).foregroundStyle(Theme.text2)
                                 Spacer()
                                 Text(row["move"]?.doubleValue.map { Fmt.sgn($0) } ?? row["close"]?.doubleValue.map { Fmt.px($0) } ?? "—")
                                     .font(Theme.mono(13)).foregroundStyle(Theme.text1)
