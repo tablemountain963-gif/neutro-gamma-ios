@@ -257,7 +257,7 @@ struct LiveMapView: View {
                 levelTile("CALL WALL", store.ladder?.callWall, gex: gex(at: store.ladder?.callWall), tint: Theme.sky, scroll: store.ladder?.callWall.map { "k\($0)" })
                 levelTile(kingPutTitle, store.ladder?.king ?? store.ladder?.putWall, gex: gex(at: store.ladder?.king ?? store.ladder?.putWall), tint: Theme.crimson, scroll: (store.ladder?.king ?? store.ladder?.putWall).map { "k\($0)" })
                 levelTile("GAMMA FLIP", store.quotedFlip.primary, gex: nil, tint: Theme.goldPale, scroll: "flip", extra: store.quotedFlip.primary == nil ? "No flip in range" : store.quotedFlip.sourceTag)
-                levelTile("EXPECTED MOVE", nil, gex: nil, tint: Theme.gold, scroll: nil, valueText: store.emStraddle.map { ExpectedMove.chip($0, example: store.emIsExample) } ?? "—", extra: store.emStraddle == nil ? "Hidden until a fresh straddle" : nil)
+                levelTile("EXPECTED MOVE", nil, gex: nil, tint: Theme.gold, scroll: nil, extra: store.emStraddle == nil ? "Hidden until a fresh straddle" : nil, valueText: store.emStraddle.map { ExpectedMove.chip($0, example: store.emIsExample) } ?? "—")
             }
             if store.quotedFlip.cumulative != nil {
                 Text("\(QuotedFlip.cumulativeLabel) \(store.quotedFlip.cumulativeText)")
