@@ -120,7 +120,7 @@ struct LiveMapView: View {
             regime
             spark
         }
-        .padding(16)
+        .padding(8)
         .card()
     }
 
