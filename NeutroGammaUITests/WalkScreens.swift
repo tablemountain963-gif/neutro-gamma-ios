@@ -33,13 +33,25 @@ final class WalkScreens: XCTestCase {
                 let column = app.descendants(matching: .any)["gamma-columns"]
                 XCTAssertTrue(column.waitForExistence(timeout: 6))
                 let dock = app.buttons["tab-gamma"]
-                for _ in 0..<6 { app.swipeDown() }
+                var topLabel = ""
+                for _ in 0..<12 {
+                    app.swipeDown()
+                    let next = topStrike(app)?.label ?? ""
+                    if !next.isEmpty && next == topLabel { break }
+                    topLabel = next
+                }
                 let first = topStrike(app)
                 XCTAssertNotNil(first, "No strike row after scrolling to the top")
                 if let first {
                     XCTAssertGreaterThanOrEqual(first.frame.minY, column.frame.maxY, "First strike \(first.frame) header \(column.frame) \(first.label)")
                 }
-                for _ in 0..<8 { app.swipeUp() }
+                var bottomLabel = ""
+                for _ in 0..<12 {
+                    app.swipeUp()
+                    let next = bottomStrike(app)?.label ?? ""
+                    if !next.isEmpty && next == bottomLabel { break }
+                    bottomLabel = next
+                }
                 let last = bottomStrike(app)
                 XCTAssertNotNil(last, "No strike row after scrolling to the bottom")
                 if let last {

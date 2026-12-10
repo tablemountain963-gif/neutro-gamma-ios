@@ -11,6 +11,7 @@ struct GammaMapView: View {
             FeedStatusCard().padding(.horizontal, 12).padding(.top, 8)
             GammaKpiStrip().padding(.top, 6)
             header
+            columnHeader
             if store.ladder?.availability == .overnightMissingMap {
                 placeholder("This overnight payload has no 0DTE map. The stored record is missing z and gamma_scope, so the ladder stays empty.")
             } else if (store.ladder?.rows.isEmpty ?? true) {
@@ -128,13 +129,9 @@ struct GammaMapView: View {
     private var ladder: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 2, pinnedViews: [.sectionHeaders]) {
-                    Section {
-                        ForEach(items) { item in
-                            row(item).id(item.id)
-                        }
-                    } header: {
-                        columnHeader
+                LazyVStack(spacing: 2) {
+                    ForEach(items) { item in
+                        row(item).id(item.id)
                     }
                 }
                 .padding(.horizontal, 8)
