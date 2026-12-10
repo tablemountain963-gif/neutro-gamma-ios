@@ -11,6 +11,7 @@ struct GammaMapView: View {
             FeedStatusCard().padding(.horizontal, 12).padding(.top, 8)
             GammaKpiStrip().padding(.top, 6)
             header
+            columnHeader
             if store.ladder?.availability == .overnightMissingMap {
                 placeholder("This overnight payload has no 0DTE map. The stored record is missing z and gamma_scope, so the ladder stays empty.")
             } else if (store.ladder?.rows.isEmpty ?? true) {
@@ -126,13 +127,7 @@ struct GammaMapView: View {
                 .padding(.horizontal, 8)
                 .coordinateSpace(name: "ladder")
             }
-            .safeAreaInset(edge: .top, spacing: 22) {
-                columnHeader
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.vertical, 6)
-                    .frame(maxWidth: .infinity)
-                    .background(Theme.canvas)
-            }
+            .clipped()
             .clearsDock()
             .refreshable { await store.forceRefresh() }
             .onAppear { proxy.scrollTo("spot", anchor: .center) }
