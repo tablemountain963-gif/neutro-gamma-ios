@@ -21,6 +21,7 @@ struct RootView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.bottom, 28)
             GlassDock()
                 .fixedSize(horizontal: false, vertical: true)
         }

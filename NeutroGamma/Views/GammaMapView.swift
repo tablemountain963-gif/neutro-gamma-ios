@@ -122,11 +122,12 @@ struct GammaMapView: View {
                     ForEach(items) { item in
                         row(item).id(item.id)
                     }
-                    Color.clear.frame(height: 72)
+                    Color.clear.frame(height: 120)
                 }
                 .padding(.horizontal, 8)
                 .coordinateSpace(name: "ladder")
             }
+            .padding(.top, 12)
             .clearsDock()
             .refreshable { await store.forceRefresh() }
             .onAppear { proxy.scrollTo("spot", anchor: .center) }
