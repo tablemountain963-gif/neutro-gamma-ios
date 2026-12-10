@@ -253,7 +253,7 @@ final class WalkScreens: XCTestCase {
             app.swipeUp(velocity: .fast)
             swipes += 1
         }
-        XCTAssertTrue(end.waitForExistence(timeout: 2), endID)
+        XCTAssertTrue(end.waitForExistence(timeout: 2), "\(endID) missing. Context \(app.staticTexts["Context"].exists) Book \(app.staticTexts["Book"].exists) More \(app.staticTexts["More"].exists) Reference \(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Reference'")).firstMatch.exists)")
         XCTAssertLessThanOrEqual(end.frame.maxY, dock.frame.minY - 4, "\(endID) \(end.frame) sits under \(dock.frame)")
     }
 

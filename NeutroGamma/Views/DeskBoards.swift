@@ -553,6 +553,11 @@ struct DeskContext: View {
                         }
                 }
             }
+            Text("End of context")
+                .font(Theme.sans(12))
+                .foregroundStyle(Theme.text3)
+                .accessibilityIdentifier("screen-end-context")
+                .id("screen-end-context")
         }
     }
 }
