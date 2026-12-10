@@ -492,17 +492,25 @@ struct GammaKpiStrip: View {
     @Environment(TerminalStore.self) private var store
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                tile("REGIME", regimeValue, regimeNote)
-                tile("KING DRIFT", driftValue, driftNote)
-                tile("ATM IV", ivValue, atmNote, id: "atm-iv-source")
-                tile("EM 1σ", emValue, straddleNote)
-                tile("ATR 5m", Fmt.px(store.gmap?.atr5), "Regular-hours 5-minute bars")
+        VStack(alignment: .leading, spacing: 6) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    tile("REGIME", regimeValue, regimeNote)
+                    tile("KING DRIFT", driftValue, driftNote)
+                    tile("ATM IV", ivValue, atmNote, id: "atm-iv-source")
+                    tile("EM 1σ", emValue, straddleNote)
+                    tile("ATR 5m", Fmt.px(store.gmap?.atr5), "Regular-hours 5-minute bars")
+                }
+                .padding(.horizontal, 12)
             }
-            .padding(.horizontal, 12)
+            Text(atmNote)
+                .font(Theme.sans(12))
+                .foregroundStyle(Theme.text2)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 12)
+                .accessibilityIdentifier("atm-iv-source")
         }
-        .fixedSize(horizontal: false, vertical: true)
         .accessibilityIdentifier("gamma-kpis")
     }
 

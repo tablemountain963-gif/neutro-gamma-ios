@@ -210,7 +210,7 @@ struct DeskResearch: View {
                 if links.isEmpty { Text("No forward links in this file.").font(Theme.sans(13)).foregroundStyle(Theme.text2) }
                 ForEach(Array(links.prefix(6).enumerated()), id: \.offset) { _, row in
                     let horizon = Int(row["h"]?.doubleValue ?? 0)
-                    let title = "\(row["sym"]?.stringValue ?? "") \(DeskWords.phrase(row["feat"]?.stringValue)) · \(DeskWords.human(row["y"]?.stringValue)) · \(horizon) bars"
+                    let title = "\(row["sym"]?.stringValue ?? "") \(DeskWords.phrase(row["feat"]?.stringValue)) · \(DeskWords.phrase(row["y"]?.stringValue)) · \(horizon == 1 ? "1 bar" : "\(horizon) bars")"
                     HStack {
                         Text(title).font(Theme.sans(13)).foregroundStyle(Theme.text1)
                         Spacer()
