@@ -79,13 +79,6 @@ struct LiveMapView: View {
                                 .padding(.vertical, 2)
                                 .overlay(Capsule().stroke(Theme.gold.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
                         }
-                        Text(store.demoMode ? "Demo data" : "Live feed")
-                            .font(Theme.sans(11, .semibold))
-                            .foregroundStyle(Theme.text2)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(NG2.l2, in: Capsule())
-                            .accessibilityIdentifier("hero-feed-pill")
                     }
                     Text(etfName).font(Theme.sans(12)).foregroundStyle(Theme.text3)
                         .onTapGesture { scrollLiveToEnd(proxy) }
@@ -93,8 +86,16 @@ struct LiveMapView: View {
                 Spacer()
                 Text(store.captureLabel).font(Theme.mono(11)).foregroundStyle(Theme.text3).multilineTextAlignment(.trailing)
             }
+            Button(store.demoMode ? "Demo data" : "Live feed") {}
+                .font(Theme.sans(11, .semibold))
+                .foregroundStyle(Theme.text2)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(NG2.l2, in: Capsule())
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("hero-feed-pill")
             Text(Fmt.px(store.displaySpot))
-                .font(Theme.mono(56, .semibold))
+                .font(Theme.mono(40, .semibold))
                 .foregroundStyle(Theme.text1)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
@@ -198,7 +199,7 @@ struct LiveMapView: View {
                 .chartScrubX($scrub)
                 .chartXAxis(.hidden)
                 .chartYAxis(.hidden)
-                .frame(height: 72)
+                .frame(height: 36)
                 .accessibilityLabel("Sparkline from \(Fmt.px(low)) to \(Fmt.px(high))")
                 HStack {
                     Text(Fmt.etTime(points.first?.t)).font(Theme.mono(10)).foregroundStyle(Theme.text3)

@@ -260,11 +260,18 @@ struct TradesView: View {
                         }
                         .font(Theme.sans(12, .semibold)).foregroundStyle(Theme.goldPale)
                     }
-                    Picker("Book", selection: $bookSide) {
-                        Text("Open").tag("Open")
-                        Text("Closed").tag("Closed")
+                    HStack(spacing: 0) {
+                        ForEach(["Open", "Closed"], id: \.self) { side in
+                            Button(side) { bookSide = side }
+                                .font(Theme.sans(14, .semibold))
+                                .foregroundStyle(bookSide == side ? NG2.goldInk : Theme.text2)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 8)
+                                .background { if bookSide == side { NG2.brushed } }
+                        }
                     }
-                    .pickerStyle(.segmented)
+                    .background(NG2.l2, in: RoundedRectangle(cornerRadius: 10))
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("trade-segment")
                     if bookSide == "Open" {
                         if open.isEmpty { Text("No open index trades.").foregroundStyle(Theme.text2) }

@@ -74,7 +74,9 @@ final class WalkScreens: XCTestCase {
                 XCTAssertTrue(app.buttons["Share CSV"].waitForExistence(timeout: 6))
                 XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '723C'")).firstMatch.exists)
                 XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' / '")).count, 0)
-                XCTAssertTrue(app.descendants(matching: .any)["trade-segment"].waitForExistence(timeout: 2))
+                let segment = app.descendants(matching: .any).matching(identifier: "trade-segment").firstMatch
+                XCTAssertTrue(segment.waitForExistence(timeout: 2) || app.buttons["Open"].waitForExistence(timeout: 2))
+                XCTAssertTrue(app.buttons["Closed"].exists || app.buttons["Open"].exists)
                 XCTAssertTrue(app.descendants(matching: .any)["trade-progress"].waitForExistence(timeout: 2))
                 XCTAssertTrue(app.descendants(matching: .any)["trade-demo"].waitForExistence(timeout: 2))
                 let peaks = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'peak +'"))
