@@ -248,9 +248,10 @@ final class WalkScreens: XCTestCase {
     @discardableResult
     private func reveal(_ app: XCUIApplication, identifier: String) -> XCUIElement {
         let query = app.descendants(matching: .any).matching(identifier: identifier)
-        for _ in 0..<6 {
+        let scroll = app.descendants(matching: .any).matching(identifier: "live-scroll").firstMatch
+        for _ in 0..<12 {
             if let visible = query.allElementsBoundByIndex.first(where: \.isHittable) { return visible }
-            app.swipeUp()
+            if scroll.exists { scroll.swipeUp(velocity: .fast) } else { app.swipeUp(velocity: .fast) }
         }
         XCTAssertTrue(query.firstMatch.waitForExistence(timeout: 4), identifier)
         return query.firstMatch

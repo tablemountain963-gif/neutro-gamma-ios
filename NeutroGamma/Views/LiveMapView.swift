@@ -30,6 +30,7 @@ struct LiveMapView: View {
             .accessibilityIdentifier("screen-live")
         }
         .clearsDock()
+        .accessibilityIdentifier("live-scroll")
         .refreshable { await store.forceRefresh() }
     }
 

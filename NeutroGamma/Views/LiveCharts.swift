@@ -16,6 +16,10 @@ struct SessionPriceChart: View {
                 Spacer()
                 picker
             }
+            Text(candles.count > 1 ? priceLabel : "Price scale unavailable")
+                .font(Theme.mono(11))
+                .foregroundStyle(Theme.text2)
+                .accessibilityIdentifier("chart-price")
             Text(subtitle).font(Theme.sans(12)).foregroundStyle(Theme.text2)
             if candles.count > 1 {
                 Chart {
@@ -58,10 +62,6 @@ struct SessionPriceChart: View {
                     }
                 }
                 .frame(height: 220)
-                Text(priceLabel)
-                    .font(Theme.mono(11))
-                    .foregroundStyle(Theme.text2)
-                    .accessibilityIdentifier("chart-price")
                 HStack {
                     Text(Fmt.etTime(candles.first?.t)).font(Theme.mono(10)).foregroundStyle(Theme.text3)
                     Spacer()
