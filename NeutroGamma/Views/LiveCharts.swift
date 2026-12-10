@@ -12,14 +12,16 @@ struct SessionPriceChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("PRICE").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
+                Text("PRICE")
+                    .font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
+                    .accessibilityIdentifier("chart-price")
+                    .accessibilityLabel(candles.count > 1 ? priceLabel : "Price scale unavailable")
                 Spacer()
                 picker
             }
             Text(candles.count > 1 ? priceLabel : "Price scale unavailable")
                 .font(Theme.mono(11))
                 .foregroundStyle(Theme.text2)
-                .accessibilityIdentifier("chart-price")
             Text(subtitle).font(Theme.sans(12)).foregroundStyle(Theme.text2)
             if candles.count > 1 {
                 Chart {
