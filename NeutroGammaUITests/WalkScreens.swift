@@ -96,9 +96,13 @@ final class WalkScreens: XCTestCase {
             if module != modules[0] {
                 app.buttons["tab-more"].tap()
             }
-            if module == "belief" { app.swipeUp() }
             let item = app.buttons["more-\(module)"]
             XCTAssertTrue(item.waitForExistence(timeout: 8))
+            var lifts = 0
+            while lifts < 8 && item.exists && item.frame.maxY > app.buttons["tab-more"].frame.minY - 4 {
+                app.swipeUp()
+                lifts += 1
+            }
             item.tap()
             _ = app.staticTexts["screen-\(module)"].waitForExistence(timeout: 4)
             let pageDock = app.buttons["tab-more"].frame.minY
