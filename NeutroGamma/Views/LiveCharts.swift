@@ -52,7 +52,7 @@ struct SessionPriceChart: View {
                             }
                     }
                 }
-                .chartXSelection(value: $scrub)
+                .chartScrubX($scrub)
                 .chartXAxis(.hidden)
                 .chartYScale(domain: priceDomain)
                 .chartYAxis {
@@ -199,7 +199,7 @@ struct GexByStrikeChart: View {
                             }
                         }
                 }
-                .chartYSelection(value: $strike)
+                .chartScrubY($strike)
                 .chartYAxis {
                     AxisMarks(position: .leading, values: strikeTicks) { value in
                         AxisValueLabel {
@@ -293,7 +293,7 @@ struct VolumeReadCard: View {
                         RuleMark(y: .value("2×", 2)).foregroundStyle(Theme.teal.opacity(0.45))
                         RuleMark(y: .value("1×", 1)).foregroundStyle(Theme.amber.opacity(0.45))
                     }
-                    .chartXSelection(value: $scrub)
+                    .chartScrubX($scrub)
                     .chartXAxis(.hidden)
                     .chartYAxis(.hidden)
                     .frame(height: 64)
@@ -435,7 +435,7 @@ struct NetGexTimeline: View {
                         .foregroundStyle(Theme.coral)
                 }
                 .chartYScale(domain: (low - pad)...(high + pad))
-                .chartXSelection(value: $scrub)
+                .chartScrubX($scrub)
                 .chartXAxis {
                     AxisMarks(values: .automatic(desiredCount: 3)) { value in
                         AxisValueLabel {

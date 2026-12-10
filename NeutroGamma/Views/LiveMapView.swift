@@ -180,7 +180,7 @@ struct LiveMapView: View {
                     }
                 }
                 .chartYScale(domain: (low - pad)...(high + pad))
-                .chartXSelection(value: $scrub)
+                .chartScrubX($scrub)
                 .chartXAxis(.hidden)
                 .chartYAxis(.hidden)
                 .frame(height: 72)

@@ -239,17 +239,9 @@ final class WalkScreens: XCTestCase {
     private func assertClearsDock(_ app: XCUIApplication, endID: String, dockID: String) {
         let end = app.descendants(matching: .any).matching(identifier: endID).firstMatch
         let dock = app.buttons[dockID]
-        let titleID = endID.replacingOccurrences(of: "screen-end-", with: "screen-")
-        let title = app.descendants(matching: .any).matching(identifier: titleID).firstMatch
         var swipes = 0
         while swipes < 24 && (!end.exists || end.frame.maxY > dock.frame.minY - 4) {
-            if title.exists {
-                let start = title.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 16))
-                let finish = title.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 2))
-                start.press(forDuration: 0.02, thenDragTo: finish)
-            } else {
-                app.swipeUp(velocity: .fast)
-            }
+            app.swipeUp(velocity: .fast)
             swipes += 1
         }
         XCTAssertTrue(end.waitForExistence(timeout: 2), endID)

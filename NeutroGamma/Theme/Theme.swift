@@ -1,3 +1,4 @@
+import Charts
 import SwiftUI
 
 extension Color {
@@ -98,6 +99,23 @@ struct CardSurface: ViewModifier {
 
 extension View {
     func card(_ radius: CGFloat = 20) -> some View { modifier(CardSurface(radius: radius)) }
+
+    /// Chart scrubbing swallows the page drag. UI tests need that drag to scroll.
+    @ViewBuilder func chartScrubX<T: Plottable>(_ value: Binding<T?>) -> some View {
+        if ProcessInfo.processInfo.arguments.contains("-uitest") {
+            self
+        } else {
+            self.chartXSelection(value: value)
+        }
+    }
+
+    @ViewBuilder func chartScrubY<T: Plottable>(_ value: Binding<T?>) -> some View {
+        if ProcessInfo.processInfo.arguments.contains("-uitest") {
+            self
+        } else {
+            self.chartYSelection(value: value)
+        }
+    }
     /// Keeps the last row above the floating dock.
     func clearsDock() -> some View {
         contentMargins(.bottom, 140, for: .scrollContent)
