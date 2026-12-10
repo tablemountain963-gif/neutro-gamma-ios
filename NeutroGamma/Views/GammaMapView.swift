@@ -489,9 +489,9 @@ struct StrikeRowView: View {
         .frame(height: 50)
         .background(scrubbed ? Color.white.opacity(0.07) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
         .modifier(LevelCopyGesture(enabled: isKingFlag || isCallWall) { store.copyLevelSummary() })
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(accessibilityName)
+        .accessibilityElement(children: .ignore)
         .accessibilityIdentifier(edgeID ?? "strike-\(row.strikeText)")
+        .accessibilityLabel(accessibilityName)
     }
 
     private var isCallWall: Bool {
