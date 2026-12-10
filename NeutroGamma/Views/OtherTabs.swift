@@ -230,7 +230,10 @@ struct TradesView: View {
                     Text("Open").font(Theme.sans(12, .bold)).foregroundStyle(Theme.text3)
                     if open.isEmpty { Text("No open index trades.").foregroundStyle(Theme.text2) }
                     ForEach(open) { row in
-                        Button { openFocus = row } label: { openCard(row) }.buttonStyle(.plain)
+                        Button { openFocus = row } label: { openCard(row) }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("open-trade")
+                            .accessibilityLabel("\(row.symbol) \(row.option ?? "") spot \(Fmt.px(row.spot)) stop \(Fmt.px(row.stop)) target \(Fmt.px(row.target)) peak \(peakText(row))")
                     }
                     Text("Closed").font(Theme.sans(12, .bold)).foregroundStyle(Theme.text3).padding(.top, 8)
                     ForEach(closed) { row in

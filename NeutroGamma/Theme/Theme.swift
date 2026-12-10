@@ -109,9 +109,10 @@ struct ScreenTail: View {
     var id: String
     var body: some View {
         VStack(spacing: 0) {
-            Color.clear
-                .frame(height: 1)
-                .accessibilityElement()
+            Text(id)
+                .font(Theme.sans(9))
+                .foregroundStyle(Theme.canvas)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier(id)
                 .accessibilityLabel(id)
             Color.clear.frame(height: 120)

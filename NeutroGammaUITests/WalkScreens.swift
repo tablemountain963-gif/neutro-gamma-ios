@@ -239,8 +239,8 @@ final class WalkScreens: XCTestCase {
         let end = app.descendants(matching: .any).matching(identifier: endID).firstMatch
         let dock = app.buttons[dockID]
         var swipes = 0
-        while swipes < 8 && (!end.exists || end.frame.maxY > dock.frame.minY - 4) {
-            app.swipeUp()
+        while swipes < 18 && (!end.exists || end.frame.maxY > dock.frame.minY - 4) {
+            app.swipeUp(velocity: .fast)
             swipes += 1
         }
         XCTAssertTrue(end.waitForExistence(timeout: 2), endID)

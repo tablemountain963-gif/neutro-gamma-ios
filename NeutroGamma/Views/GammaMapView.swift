@@ -170,6 +170,10 @@ struct GammaMapView: View {
                 .accessibilityIdentifier("gamma-ladder")
                 .refreshable { await store.forceRefresh() }
                 .onAppear { alignLadder(proxy) }
+                .task(id: store.symbol) {
+                    try? await Task.sleep(nanoseconds: 400_000_000)
+                    alignLadder(proxy)
+                }
                 .onChange(of: store.symbol) { _, _ in alignLadder(proxy) }
             .onChange(of: store.pendingScroll) { _, id in
                 guard let id else { return }
@@ -183,7 +187,8 @@ struct GammaMapView: View {
     }
 
     private func alignLadder(_ proxy: ScrollViewProxy) {
-        proxy.scrollTo("spot", anchor: .center)
+        // Spot sits below center so the King row, a few strikes higher, stays on screen.
+        proxy.scrollTo("spot", anchor: UnitPoint(x: 0.5, y: 0.72))
     }
 
     private var replayKingLabel: String {

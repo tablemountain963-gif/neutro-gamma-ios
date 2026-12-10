@@ -685,9 +685,9 @@ final class TerminalStore {
             return
         }
         let wall = millisNow()
-        let publishedClose = gmapMatches ? gmap?.closeMs : nil
+        let publishedClose = gmap?.closeMs
         let close = (publishedClose ?? 0) > wall ? publishedClose : MarketCalendar.nextCloseMillis()
-        let iv = gmapMatches ? (gmap?.ivTouch ?? gmap?.iv) : nil
+        let iv = gmap?.ivTouch ?? gmap?.iv ?? symbolState?.impliedMove?.zero?.atmIv
         let em = gmapMatches ? emStraddle : nil
         let built = GammaStrikeRow.build(
             cap: sourceCap, spot: spot,
