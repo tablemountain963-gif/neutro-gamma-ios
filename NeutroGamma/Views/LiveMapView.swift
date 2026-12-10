@@ -16,7 +16,6 @@ struct LiveMapView: View {
                 } else {
                 hero(proxy)
                 levels
-                spark
                 SessionPriceChart()
                 GexByStrikeChart()
                 VolumeReadCard()
@@ -80,6 +79,13 @@ struct LiveMapView: View {
                                 .padding(.vertical, 2)
                                 .overlay(Capsule().stroke(Theme.gold.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
                         }
+                        Text(store.demoMode ? "Demo data" : "Live feed")
+                            .font(Theme.sans(11, .semibold))
+                            .foregroundStyle(Theme.text2)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(NG2.l2, in: Capsule())
+                            .accessibilityIdentifier("hero-feed-pill")
                     }
                     Text(etfName).font(Theme.sans(12)).foregroundStyle(Theme.text3)
                         .onTapGesture { scrollLiveToEnd(proxy) }
@@ -111,6 +117,7 @@ struct LiveMapView: View {
                 }
             }
             regime
+            spark
         }
         .padding(16)
         .card()

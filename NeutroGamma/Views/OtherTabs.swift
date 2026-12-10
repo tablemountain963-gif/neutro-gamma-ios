@@ -27,6 +27,9 @@ enum DeskWords {
         case "ret": return "Return"
         case "rangevol": return "Range"
         case "cw_roll_down": return "Call wall rolls down"
+        case "cw_roll_up": return "Call wall rolls up"
+        case "dag_long_gamma_shift": return "Long gamma shift"
+        case "dag_short_gamma_shift": return "Short gamma shift"
         case "live_watch": return "Live watcher"
         case "stop": return "Stopped"
         case "target": return "Target hit"
@@ -97,6 +100,7 @@ struct SignalsView: View {
                         signalCard(card)
                     }
                 }
+                watchFeed
                 Text("Paper and log-only. Nothing is executed.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
             }
             .padding(14)
@@ -123,13 +127,20 @@ struct SignalsView: View {
         let align = card["alignment"]?.doubleValue ?? 0
         let need = card["align_need"]?.doubleValue ?? 0.62
         let side = (card["dir"]?.doubleValue ?? 0) < 0 ? "Short" : "Long"
+        let gamma = ((store.cap?.netGex ?? 0) <= 0 || (card["type"]?.stringValue ?? "").contains("neg")) ? "NEGATIVE GAMMA" : "POSITIVE GAMMA"
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(card["symbol"]?.stringValue ?? "").font(Theme.sans(13, .bold)).foregroundStyle(Theme.goldPale)
                 Text(DeskWords.phrase(card["type"]?.stringValue ?? card["setup"]?.stringValue)).font(Theme.sans(13, .semibold)).foregroundStyle(Theme.text1)
                 Spacer()
-                Text(side).font(Theme.sans(12, .bold)).foregroundStyle(side == "Long" ? Theme.teal : Theme.coral)
+                Text(card["capture_et"]?.stringValue ?? "").font(Theme.mono(11)).foregroundStyle(Theme.text3)
             }
+            HStack(spacing: 6) {
+                signalChip(side.uppercased(), tint: side == "Long" ? Theme.teal : Theme.coral)
+                signalChip("PAPER · NOT POSTED", tint: Theme.goldPale)
+                signalChip(gamma, tint: gamma.hasPrefix("NEG") ? Theme.coral : Theme.teal)
+            }
+            .accessibilityIdentifier("signal-chips")
             HStack {
                 metric("Entry", Fmt.px(card["entry"]?.doubleValue), Theme.text1)
                 metric("Target", Fmt.px(card["target"]?.doubleValue), Theme.teal)
@@ -152,6 +163,28 @@ struct SignalsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .card(16)
+    }
+
+    private var watchFeed: some View {
+        let times = signalCards.compactMap { $0["capture_et"]?.stringValue }
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("WATCH FEED").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
+            Text(times.isEmpty ? "Watcher runs 9:45 AM–3:30 PM ET." : times.prefix(4).joined(separator: " · "))
+                .font(Theme.sans(13)).foregroundStyle(Theme.text2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .card(14)
+        .accessibilityIdentifier("watch-feed")
+    }
+
+    private func signalChip(_ title: String, tint: Color) -> some View {
+        Text(title)
+            .font(Theme.sans(9, .bold))
+            .foregroundStyle(tint)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(tint.opacity(0.12), in: Capsule())
     }
 
     private func metric(_ title: String, _ value: String, _ color: Color) -> some View {
@@ -188,6 +221,7 @@ struct TradesView: View {
     @State private var setupFilter = "ALL"
     @State private var resultFilter = "ALL"
     @State private var shareURL: URL?
+    @State private var bookSide = "Open"
 
     var body: some View {
         let book = store.decodePayload(TradesOpenPayload.self, key: "trades_open")
@@ -226,19 +260,26 @@ struct TradesView: View {
                         }
                         .font(Theme.sans(12, .semibold)).foregroundStyle(Theme.goldPale)
                     }
-                    Text("Open").font(Theme.sans(12, .bold)).foregroundStyle(Theme.text3)
-                    if open.isEmpty { Text("No open index trades.").foregroundStyle(Theme.text2) }
-                    ForEach(open) { row in
-                        Button { openFocus = row } label: { openCard(row) }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("open-trade")
-                            .accessibilityLabel("\(row.symbol) \(row.option ?? "") spot \(Fmt.px(row.spot)) stop \(Fmt.px(row.stop)) target \(Fmt.px(row.target)) peak \(peakText(row))")
+                    Picker("Book", selection: $bookSide) {
+                        Text("Open").tag("Open")
+                        Text("Closed").tag("Closed")
                     }
-                    Text("Closed").font(Theme.sans(12, .bold)).foregroundStyle(Theme.text3).padding(.top, 8)
-                    ForEach(closed) { row in
-                        Button { closedFocus = row } label: {
-                            tradeRow(title: "\(row.symbol ?? "") \(row.option ?? "")", detail: "\(row.day ?? "") · \(DeskWords.phrase(row.reason))", value: Fmt.money(row.pnl1cMid ?? row.pnlMid), up: (row.pnl1cMid ?? row.pnlMid ?? 0) >= 0)
-                        }.buttonStyle(.plain)
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("trade-segment")
+                    if bookSide == "Open" {
+                        if open.isEmpty { Text("No open index trades.").foregroundStyle(Theme.text2) }
+                        ForEach(open) { row in
+                            Button { openFocus = row } label: { openCard(row) }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("open-trade")
+                                .accessibilityLabel("\(row.symbol) \(row.option ?? "") spot \(Fmt.px(row.spot)) stop \(Fmt.px(row.stop)) target \(Fmt.px(row.target)) peak \(peakText(row))")
+                        }
+                    } else {
+                        ForEach(closed) { row in
+                            Button { closedFocus = row } label: {
+                                tradeRow(title: "\(row.symbol ?? "") \(row.option ?? "")", detail: "\(row.day ?? "") · \(DeskWords.phrase(row.reason))", value: Fmt.money(row.pnl1cMid ?? row.pnlMid), up: (row.pnl1cMid ?? row.pnlMid ?? 0) >= 0)
+                            }.buttonStyle(.plain)
+                        }
                     }
                 }
                 Text("Read-only. Marks come from Neutro's published book; nothing here places an order.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
@@ -261,12 +302,22 @@ struct TradesView: View {
             HStack {
                 Text(row.symbol).font(Theme.sans(13, .bold)).foregroundStyle(Theme.goldPale)
                 Text(row.option ?? "").font(Theme.mono(13)).foregroundStyle(Theme.text1)
+                if store.demoMode {
+                    Text("DEMO")
+                        .font(Theme.sans(9, .bold))
+                        .foregroundStyle(Theme.goldPale)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .overlay(Capsule().stroke(Theme.gold.opacity(0.7), lineWidth: 0.5))
+                        .accessibilityIdentifier("trade-demo")
+                }
                 Spacer()
                 Text(Fmt.money(row.upnlMid)).font(Theme.mono(15, .semibold)).foregroundStyle((row.upnlMid ?? 0) >= 0 ? Theme.teal : Theme.coral)
             }
             Text("Mark \(Fmt.px(row.markMid)) · Entry \(Fmt.px(row.entryMid)) · peak \(peakText(row))")
                 .font(Theme.sans(12)).foregroundStyle(Theme.text2)
-            Text("Stop \(Fmt.px(row.stop)) · target \(Fmt.px(row.target)) · spot \(Fmt.px(row.spot)) · peak \(peakText(row))")
+            tradeProgress(stop: row.stop, target: row.target, spot: row.spot)
+            Text("Stop \(Fmt.px(row.stop)) · target \(Fmt.px(row.target)) · spot \(Fmt.px(row.spot))")
                 .font(Theme.mono(12))
                 .foregroundStyle(Theme.text2)
         }
@@ -276,6 +327,21 @@ struct TradesView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .card(14)
+    }
+
+    private func tradeProgress(stop: Double?, target: Double?, spot: Double?) -> some View {
+        let lo = min(stop ?? 0, target ?? 0)
+        let hi = max(stop ?? 0, target ?? 1)
+        let span = max(hi - lo, 0.01)
+        let fraction = min(max(((spot ?? lo) - lo) / span, 0), 1)
+        return GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(NG2.l3)
+                Capsule().fill(Theme.teal).frame(width: max(4, geo.size.width * fraction))
+            }
+        }
+        .frame(height: 6)
+        .accessibilityIdentifier("trade-progress")
     }
 
     private func peakText(_ row: OpenTradeRow) -> String {

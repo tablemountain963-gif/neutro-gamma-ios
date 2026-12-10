@@ -25,9 +25,9 @@ final class WalkScreens: XCTestCase {
             if tab == "tab-live" {
                 assertLevelsClearTheDock(app)
                 let spark = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sparkline from'")).firstMatch
-                if spark.waitForExistence(timeout: 4) {
-                    XCTAssertFalse(spark.label.contains("0.00"), spark.label)
-                }
+                XCTAssertTrue(spark.waitForExistence(timeout: 4), "Hero sparkline missing")
+                XCTAssertFalse(spark.label.contains("0.00"), spark.label)
+                XCTAssertTrue(app.descendants(matching: .any)["hero-feed-pill"].waitForExistence(timeout: 2))
             }
             if tab == "tab-gamma" {
                 assertGammaCentred(app)
@@ -41,6 +41,7 @@ final class WalkScreens: XCTestCase {
                 XCTAssertTrue(scale.waitForExistence(timeout: 4), "Price scale caption missing")
                 XCTAssertFalse(scale.label.contains("0.00"), scale.label)
                 XCTAssertTrue(scale.label.contains("719"), scale.label)
+                XCTAssertFalse(app.staticTexts["Call"].exists, "Price chart still draws a stray Call label")
                 _ = scrollLive(app, until: "NET GEX")
                 shot(app, name: "tab-live-path")
                 assertClearsDock(app, endID: "screen-end-live", dockID: "tab-live")
@@ -62,16 +63,33 @@ final class WalkScreens: XCTestCase {
                 XCTAssertTrue(app.staticTexts["DAG · Δ"].exists)
                 let atm = app.descendants(matching: .any).matching(identifier: "atm-iv-source").firstMatch
                 XCTAssertTrue(atm.label.contains("0DTE ATM chain IV"), atm.label)
+                let king = app.descendants(matching: .any).matching(identifier: "ladder-king").allElementsBoundByIndex.first { $0.isHittable }
+                if let king {
+                    XCTAssertGreaterThanOrEqual(king.frame.minY, column.frame.maxY, "King \(king.frame) is clipped under \(column.frame)")
+                }
+                let commas = app.staticTexts.matching(NSPredicate(format: "label MATCHES '.*[0-9],[0-9]{3}.*'"))
+                XCTAssertEqual(commas.count, 0, commas.firstMatch.label)
             }
             if tab == "tab-trades" {
                 XCTAssertTrue(app.buttons["Share CSV"].waitForExistence(timeout: 6))
                 XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '723C'")).firstMatch.exists)
                 XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' / '")).count, 0)
+                XCTAssertTrue(app.descendants(matching: .any)["trade-segment"].waitForExistence(timeout: 2))
+                XCTAssertTrue(app.descendants(matching: .any)["trade-progress"].waitForExistence(timeout: 2))
+                XCTAssertTrue(app.descendants(matching: .any)["trade-demo"].waitForExistence(timeout: 2))
+                let peaks = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'peak +'"))
+                XCTAssertEqual(peaks.count, 3, "Peak is repeated on an open row")
                 assertTradeLevels(app)
                 assertClearsDock(app, endID: "screen-end-trades", dockID: "tab-trades")
             }
             if tab == "tab-signals" {
                 XCTAssertTrue(app.staticTexts["PLAYBOOK BIAS"].waitForExistence(timeout: 5))
+                XCTAssertTrue(app.staticTexts["WATCH FEED"].waitForExistence(timeout: 2))
+                XCTAssertTrue(app.staticTexts["PAPER · NOT POSTED"].exists)
+                XCTAssertTrue(app.staticTexts["LONG"].exists)
+                let headline = app.descendants(matching: .any).matching(identifier: "bias-headline").firstMatch
+                let rows = app.descendants(matching: .any).matching(identifier: "bias-row").allElementsBoundByIndex
+                XCTAssertFalse(rows.contains { $0.label == headline.label && !headline.label.isEmpty }, "Bias headline is repeated as a history row")
             }
         }
         let leaks = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '.md' OR label CONTAINS 'Fut (' OR label CONTAINS[c] 'the box'"))
@@ -111,6 +129,14 @@ final class WalkScreens: XCTestCase {
                 XCTAssertLessThanOrEqual(title.frame.maxY, pageDock, "\(module) title sits under the tab bar")
             }
             shot(app, name: "more-\(module)")
+            if module == "learning" {
+                XCTAssertFalse(app.staticTexts["Cw Roll Up"].exists)
+                XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Dag Long'")).firstMatch.exists)
+                XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '+$0' OR label CONTAINS '−$0'")).firstMatch.exists)
+            }
+            if module == "uoa" {
+                XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '/ /'")).firstMatch.exists)
+            }
             assertNoAdjacentDuplicates(app)
             assertClearsDock(app, endID: "screen-end-\(module)", dockID: "tab-more")
         }

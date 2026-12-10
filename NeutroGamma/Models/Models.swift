@@ -715,7 +715,7 @@ public enum Fmt {
         let a = abs(v), s = v < 0 ? "−" : ""
         if a >= 1e9 { return s + String(format: "%.2f", a / 1e9) + "B" }
         if a >= 1e6 { return s + String(format: "%.2f", a / 1e6) + "M" }
-        if a >= 1e3 { return s + grouped(a.rounded(.toNearestOrAwayFromZero)) }
+        if a >= 1e3 { return s + String(format: "%.2f", a / 1e3) + "K" }
         return a < 0.5 ? "0" : s + String(Int(a.rounded(.toNearestOrAwayFromZero)))
     }
     static func grouped(_ x: Double) -> String {

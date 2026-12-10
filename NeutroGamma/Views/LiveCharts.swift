@@ -47,9 +47,6 @@ struct SessionPriceChart: View {
                         RuleMark(y: .value(line.name, line.price))
                             .foregroundStyle(line.color.opacity(0.85))
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: line.dashed ? [3, 3] : []))
-                            .annotation(position: .overlay, alignment: .trailing) {
-                                Text(line.name).font(Theme.sans(9, .bold)).foregroundStyle(line.color)
-                            }
                     }
                 }
                 .chartScrubX($scrub)
@@ -492,25 +489,12 @@ struct GammaKpiStrip: View {
     @Environment(TerminalStore.self) private var store
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    tile("REGIME", regimeValue, regimeNote)
-                    tile("KING DRIFT", driftValue, driftNote)
-                    tile("ATM IV", ivValue, atmNote, id: "atm-iv-source")
-                    tile("EM 1σ", emValue, straddleNote)
-                    tile("ATR 5m", Fmt.px(store.gmap?.atr5), "Regular-hours 5-minute bars")
-                }
-                .padding(.horizontal, 12)
-            }
-            Text(atmNote)
-                .font(Theme.sans(12))
-                .foregroundStyle(Theme.text2)
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 12)
-                .accessibilityIdentifier("atm-iv-source")
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+            tile("REGIME", regimeValue, regimeNote)
+            tile("KING DRIFT", driftValue, driftNote)
+            tile("ATM IV", ivValue, atmNote, id: "atm-iv-source")
         }
+        .padding(.horizontal, 12)
         .accessibilityIdentifier("gamma-kpis")
     }
 
@@ -556,10 +540,10 @@ struct GammaKpiStrip: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(Theme.sans(10, .bold)).tracking(0.6).foregroundStyle(Theme.text3)
             Text(value).font(Theme.mono(16, .semibold)).foregroundStyle(Theme.text1).lineLimit(1).minimumScaleFactor(0.7)
-            Text(note).font(Theme.sans(11)).foregroundStyle(Theme.text2).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+            Text(note).font(Theme.sans(10)).foregroundStyle(Theme.text2).lineLimit(2)
         }
-        .frame(width: 168, alignment: .leading)
-        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(8)
         .card(14)
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier(id ?? "kpi-\(title)")
@@ -574,9 +558,10 @@ struct BiasLogCard: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("PLAYBOOK BIAS").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
             Text(DeskWords.human(current)).font(Theme.sans(16, .semibold)).foregroundStyle(tone(current))
-            Text(items.isEmpty ? "The watcher logs a bias read from the open. Changes appear here with the reason." : "\(items.count) change\(items.count == 1 ? "" : "s") this session.")
+                .accessibilityIdentifier("bias-headline")
+            Text(history.isEmpty ? "The watcher logs a bias read from the open. Changes appear here with the reason." : "\(history.count) change\(history.count == 1 ? "" : "s") this session.")
                 .font(Theme.sans(12)).foregroundStyle(Theme.text3)
-            ForEach(Array(items.prefix(8).enumerated()), id: \.offset) { _, item in
+            ForEach(Array(history.prefix(8).enumerated()), id: \.offset) { _, item in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
                         Text(item["et"]?.stringValue ?? Fmt.etTime(item["t"]?.doubleValue.map { Int64($0) })).font(Theme.mono(11)).foregroundStyle(Theme.goldPale)
@@ -590,6 +575,7 @@ struct BiasLogCard: View {
                     }
                 }
                 .padding(.vertical, 4)
+                .accessibilityIdentifier("bias-row")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -604,6 +590,13 @@ struct BiasLogCard: View {
     }
 
     private var current: String { DeskWords.human(items.first?["to"]?.stringValue).isEmpty ? "No read yet" : DeskWords.human(items.first?["to"]?.stringValue) }
+
+    /// The newest read is the headline, so it is not repeated as the first history row.
+    private var history: [[String: JSONValue]] {
+        guard items.count > 1 else { return [] }
+        let head = items[0]["to"]?.stringValue
+        return items.dropFirst().filter { $0["to"]?.stringValue != head }
+    }
 
     private func tone(_ text: String?) -> Color {
         let value = (text ?? "").lowercased()

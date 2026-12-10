@@ -153,9 +153,9 @@ struct GammaMapView: View {
             columnHeader
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(spacing: 2) {
+                    LazyVStack(spacing: 1) {
                         Color.clear
-                            .frame(height: 1)
+                            .frame(height: 8)
                             .id("ladder-top")
                             .accessibilityHidden(true)
                         ForEach(items) { item in
@@ -187,8 +187,12 @@ struct GammaMapView: View {
     }
 
     private func alignLadder(_ proxy: ScrollViewProxy) {
-        // Spot sits below center so the King row, a few strikes higher, stays on screen.
-        proxy.scrollTo("spot", anchor: UnitPoint(x: 0.5, y: 0.72))
+        // Keep the King a little below the column header so its top is not clipped.
+        if let king = store.ladder?.king {
+            proxy.scrollTo("k\(king)", anchor: UnitPoint(x: 0.5, y: 0.16))
+        } else {
+            proxy.scrollTo("spot", anchor: UnitPoint(x: 0.5, y: 0.4))
+        }
     }
 
     private var replayKingLabel: String {
@@ -527,7 +531,7 @@ struct StrikeRowView: View {
                 RoundedRectangle(cornerRadius: 1).fill(isKing ? Theme.crimson : Theme.sky).frame(width: 3).padding(.vertical, 8)
             }
         }
-        .frame(height: 50)
+        .frame(height: 34)
         .background(scrubbed ? Color.white.opacity(0.07) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
         .modifier(LevelCopyGesture(enabled: isKingFlag || isCallWall) { store.copyLevelSummary() })
         .accessibilityElement(children: .ignore)

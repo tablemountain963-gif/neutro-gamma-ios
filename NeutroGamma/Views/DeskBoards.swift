@@ -70,7 +70,8 @@ struct DeskUOA: View {
         let status = root?["status"]
         VStack(alignment: .leading, spacing: 10) {
             if let note = root?["note"]?.stringValue {
-                Text(note).font(Theme.sans(13)).foregroundStyle(Theme.text2)
+                Text(note.replacingOccurrences(of: " / /", with: " ").replacingOccurrences(of: "/ /", with: ""))
+                    .font(Theme.sans(13)).foregroundStyle(Theme.text2)
             }
             HStack(spacing: 8) {
                 Desk.chip(status?["enabled"]?.bool == true ? "Scanner on" : "Scanner off", tint: status?["enabled"]?.bool == true ? Theme.teal : Theme.amber)
@@ -612,7 +613,9 @@ struct DeskLearning: View {
                         Text(DeskWords.phrase(row["key"]?.stringValue)).font(Theme.sans(14)).foregroundStyle(Theme.text1)
                         Spacer()
                         Text(row["hit_rate"]?.doubleValue.map { String(format: "%.0f%%", $0 * 100) } ?? "—").font(Theme.mono(13)).foregroundStyle(Theme.goldPale)
-                        Text(Fmt.money(row["avg_pnl"]?.doubleValue)).font(Theme.mono(12)).foregroundStyle(Desk.tone(row["avg_pnl"]?.doubleValue))
+                        if let pnl = row["avg_pnl"]?.doubleValue, abs(pnl) >= 0.5 {
+                            Text(Fmt.money(pnl)).font(Theme.mono(12)).foregroundStyle(Desk.tone(pnl))
+                        }
                     }
                 }
             }
