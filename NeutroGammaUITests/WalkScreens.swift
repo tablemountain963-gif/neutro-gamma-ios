@@ -33,8 +33,10 @@ final class WalkScreens: XCTestCase {
                 let column = app.staticTexts["NET GEX · Δ"]
                 XCTAssertTrue(column.waitForExistence(timeout: 6))
                 let dockTop = app.buttons["tab-gamma"].frame.minY
-                let strikes = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Strike '")).allElementsBoundByIndex.filter { $0.frame.height > 8 }
-                XCTAssertFalse(strikes.isEmpty, "Gamma ladder did not expose strike rows")
+                let strikes = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Strike '")).allElementsBoundByIndex.filter {
+                    $0.isHittable && $0.frame.height > 8 && $0.frame.minY > 80
+                }
+                XCTAssertFalse(strikes.isEmpty, "Gamma ladder did not expose a tappable strike row")
                 if let top = strikes.min(by: { $0.frame.minY < $1.frame.minY }) {
                     XCTAssertGreaterThanOrEqual(top.frame.minY + 1, column.frame.maxY, "Top strike is clipped under the column header")
                 }
@@ -59,12 +61,12 @@ final class WalkScreens: XCTestCase {
         XCTAssertFalse(app.staticTexts["Read-only"].exists)
         var lifts = 0
         let contextRow = app.buttons["more-context"]
-        while !contextRow.isHittable && lifts < 4 {
+        while lifts < 6 && contextRow.exists && contextRow.frame.maxY > app.buttons["tab-more"].frame.minY - 4 {
             app.swipeUp()
             lifts += 1
         }
         XCTAssertTrue(contextRow.isHittable)
-        XCTAssertLessThanOrEqual(contextRow.frame.maxY, app.buttons["tab-more"].frame.minY + 1, "Context row sits under the tab bar")
+        XCTAssertLessThanOrEqual(contextRow.frame.maxY, app.buttons["tab-more"].frame.minY - 4, "Context row sits under the tab bar")
         shot(app, name: "more-menu")
 
         let modules = ["shadows", "uoa", "pnl", "learning", "research", "belief", "review", "book", "context"]

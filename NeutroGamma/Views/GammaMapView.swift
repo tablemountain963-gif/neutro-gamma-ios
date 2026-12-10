@@ -118,7 +118,7 @@ struct GammaMapView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 2) {
-                    Color.clear.frame(height: 8)
+                    Color.clear.frame(height: 24)
                     ForEach(items) { item in
                         row(item).id(item.id)
                     }

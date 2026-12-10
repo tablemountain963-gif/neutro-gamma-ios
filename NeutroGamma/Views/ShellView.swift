@@ -21,9 +21,8 @@ struct RootView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
             GlassDock()
+                .fixedSize(horizontal: false, vertical: true)
         }
         .background(Theme.canvas)
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -309,6 +308,7 @@ struct MoreListView: View {
                 ])
             }
             .padding(16)
+            Color.clear.frame(height: 88)
         }
         .clearsDock()
     }
