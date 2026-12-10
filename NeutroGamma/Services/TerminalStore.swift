@@ -95,6 +95,7 @@ final class TerminalStore {
     var distanceMode = false
     var keyLevelsOnly = false
     var ladderRangePct: Double = 0.02
+    var showDeltaAdjustedBars = false
     var muted = false
     var haptics = true
     var baseURL: String = "https://neutro-gamma.vercel.app"

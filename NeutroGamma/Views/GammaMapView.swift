@@ -77,6 +77,16 @@ struct GammaMapView: View {
         return Fmt.sgn(points)
     }
 
+    private func metricButton(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(Theme.sans(12, .semibold))
+                .foregroundStyle(on ? NG2.goldInk : Theme.text2)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background { if on { Capsule().fill(NG2.brushed) } }
+        }
+        .buttonStyle(.plain)
+    }
+
     private var columnHeader: some View {
         HStack(spacing: 0) {
             Menu {
@@ -127,6 +137,12 @@ struct GammaMapView: View {
 
     private var ladder: some View {
         VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                metricButton("Net gamma", on: !store.showDeltaAdjustedBars) { store.showDeltaAdjustedBars = false }
+                metricButton("Delta-adjusted", on: store.showDeltaAdjustedBars) { store.showDeltaAdjustedBars = true }
+            }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 6)
             columnHeader
             ScrollViewReader { proxy in
                 ScrollView {
@@ -255,7 +271,7 @@ struct GammaMapView: View {
     }
 
     private var maxAbs: Double {
-        max(visibleRows.map { abs($0.gex ?? 0) }.max() ?? 1, 1)
+        max(visibleRows.map { abs(store.showDeltaAdjustedBars ? ($0.da ?? 0) : ($0.gex ?? 0)) }.max() ?? 1, 1)
     }
 
     @ViewBuilder private func row(_ item: LadderItem) -> some View {
@@ -464,7 +480,7 @@ struct StrikeRowView: View {
     var edgeID: String? = nil
 
     var body: some View {
-        let gex = row.gex ?? 0
+        let gex = store.showDeltaAdjustedBars ? (row.da ?? 0) : (row.gex ?? 0)
         let positive = gex >= 0
         let fraction = store.barScale.fraction(absValue: abs(gex), maxAbs: maxAbs)
         let alpha = positive ? 0.15 + 0.13 * fraction : 0.15 + 0.17 * fraction

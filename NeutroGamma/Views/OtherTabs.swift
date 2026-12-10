@@ -69,42 +69,19 @@ struct SignalsView: View {
         let cards = signalCards
         return ScrollView {
             LazyVStack(spacing: 10) {
+                if MarketCalendar.sessionOf(Date()) != .rth {
+                    Text("Watcher is off · it runs 9:45 AM–3:30 PM ET.")
+                        .font(Theme.sans(13)).foregroundStyle(Theme.amber)
+                }
                 BiasLogCard()
                 if cards.isEmpty {
                     EmptyDesk(title: "No \(store.symbol) signals in this session", message: "The watcher runs 9:45 AM–3:30 PM ET. New setups appear here. Nothing here is an order.")
                 } else {
                     ForEach(Array(cards.enumerated()), id: \.offset) { _, card in
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Text(card["symbol"]?.display() ?? "").font(Theme.mono(12, .bold)).foregroundStyle(Theme.sky)
-                                Spacer()
-                                Text(DeskWords.phrase(card["mode"]?.stringValue ?? card["type"]?.stringValue)).font(Theme.sans(11, .bold)).foregroundStyle(Theme.text3)
-                            }
-                            Text(DeskWords.signalTitle(card)).font(Theme.sans(16, .semibold)).foregroundStyle(Theme.text1)
-                            if let why = card["why"]?.stringValue, !why.isEmpty {
-                                Text(DeskWords.clean(why)).font(Theme.sans(13)).foregroundStyle(Theme.text2)
-                            }
-                            HStack {
-                                Text(levelLine(card)).font(Theme.mono(12)).foregroundStyle(Theme.text2)
-                            }
-                            HStack {
-                                if let align = card["alignment"]?.doubleValue {
-                                    Text(String(format: "align %.0f%%", align * 100)).font(Theme.mono(12)).foregroundStyle(Theme.text2)
-                                }
-                                if let rvol = card["rvol_cum"]?.doubleValue {
-                                    Text(String(format: "RVOL %.2f×", rvol)).font(Theme.mono(12)).foregroundStyle(Theme.text3)
-                                }
-                                Text(card["confidence"].map { "conf \($0.display())" } ?? "").font(Theme.mono(12)).foregroundStyle(Theme.text2)
-                                if let plan = card["plan"]?.object?["dir"]?.display() {
-                                    Text(plan).font(Theme.mono(12, .bold)).foregroundStyle(Theme.amber)
-                                }
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(14)
-                        .card(16)
+                        signalCard(card)
                     }
                 }
+                Text("Paper and log-only. Nothing is executed.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
             }
             .padding(14)
         }
@@ -124,6 +101,59 @@ struct SignalsView: View {
             let symbol = card["symbol"]?.stringValue
             return IndexBook.contains(symbol) && symbol?.uppercased() == store.symbol
         }
+    }
+
+    private func signalCard(_ card: [String: JSONValue]) -> some View {
+        let align = card["alignment"]?.doubleValue ?? 0
+        let need = card["align_need"]?.doubleValue ?? 0.62
+        let side = (card["dir"]?.doubleValue ?? 0) < 0 ? "Short" : "Long"
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(card["symbol"]?.stringValue ?? "").font(Theme.sans(13, .bold)).foregroundStyle(Theme.goldPale)
+                Text(DeskWords.phrase(card["type"]?.stringValue ?? card["setup"]?.stringValue)).font(Theme.sans(13, .semibold)).foregroundStyle(Theme.text1)
+                Spacer()
+                Text(side).font(Theme.sans(12, .bold)).foregroundStyle(side == "Long" ? Theme.teal : Theme.coral)
+            }
+            HStack {
+                metric("Entry", Fmt.px(card["entry"]?.doubleValue), Theme.text1)
+                metric("Target", Fmt.px(card["target"]?.doubleValue), Theme.teal)
+                metric("Stop", Fmt.px(card["stop"]?.doubleValue), Theme.coral)
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(NG2.l3).frame(height: 6)
+                    Capsule().fill(Theme.teal).frame(width: max(4, geo.size.width * min(align, 1)), height: 6)
+                    Circle().fill(Theme.goldPale).frame(width: 8, height: 8).offset(x: geo.size.width * min(need, 1) - 4)
+                }
+            }
+            .frame(height: 8)
+            Text(String(format: "Alignment %.0f%% · needs %.0f%%", align * 100, need * 100) + (card["rr"]?.doubleValue.map { String(format: " · Reward : risk %.2fR", $0) } ?? ""))
+                .font(Theme.sans(12)).foregroundStyle(Theme.text2)
+            if let why = card["why"]?.stringValue, !why.isEmpty {
+                Text(cleanedWhy(why)).font(Theme.sans(13)).foregroundStyle(Theme.text2)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .card(16)
+    }
+
+    private func metric(_ title: String, _ value: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(Theme.sans(10, .bold)).foregroundStyle(Theme.text3)
+            Text(value).font(Theme.mono(14, .semibold)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func cleanedWhy(_ raw: String) -> String {
+        raw.split(separator: ";").map { String($0).trimmingCharacters(in: .whitespaces) }
+            .filter { part in
+                let lower = part.lowercased()
+                return !lower.contains("rvol") && !lower.contains("_") && !lower.contains("score")
+            }
+            .map { $0.replacingOccurrences(of: "neg gamma", with: "negative gamma").replacingOccurrences(of: "zdte", with: "0DTE") }
+            .joined(separator: ". ")
     }
 
     private func levelLine(_ card: [String: JSONValue]) -> String {
@@ -165,6 +195,11 @@ struct TradesView: View {
                         message: "Trades from Neutro's published book show up here with live marks. Other tickers are filtered out."
                     )
                 } else {
+                    HStack {
+                        Text("Net \(Fmt.money(closed.reduce(0) { $0 + ($1.pnl1cMid ?? $1.pnlMid ?? 0) }))").font(Theme.mono(12, .semibold)).foregroundStyle(Theme.text1)
+                        Text("Wins \(closed.filter { ($0.pnl1cMid ?? $0.pnlMid ?? 0) > 0 }.count)").font(Theme.mono(12)).foregroundStyle(Theme.text2)
+                        Text("Size 1 ct").font(Theme.sans(12)).foregroundStyle(Theme.text3)
+                    }
                     HStack {
                         filterMenu("Day", days, $dayFilter)
                         filterMenu("Setup", setups, $setupFilter)

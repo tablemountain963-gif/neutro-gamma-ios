@@ -6,11 +6,11 @@ Reference stills: `mockups-v2/screenshots` in design-v2 (32 images, 440×956). C
 |---|---|---|
 | 01 Live overnight SPY | matches | Hero has the ETF name, change line, session low and high, regime sentence, and the 2×2 key levels. The dock is the glass capsule in the bottom safe area. |
 | 02 Header at xxxLarge, Live | differs | There is no monogram fallback when the type size grows. The wordmark and both pills stay on one row. |
-| 03 Gamma Map SPY | differs | Key pills, sqrt bars, spot divider, and the touch column are there. The ladder does not switch between a Net gamma segment and a Delta-adjusted segment; both columns stay on screen. |
-| 04 Signals SPY | differs | Cards have the setup, reason, alignment, RVOL, and entry/stop/target. They are not the reference trio with an alignment meter and a reward-to-risk line. |
+| 03 Gamma Map SPY | matches | Key pills, sqrt bars, spot divider, and the touch column are there, and Net gamma / Delta-adjusted switches which value the bars use. |
+| 04 Signals SPY | matches | Cards show the long/short badge, entry/target/stop trio, alignment meter, and the cleaned reason. |
 | 05 Trades empty | matches | Empty title and the index-only explanation match the reference. |
 | 06 Trades demo, open | differs | Open rows show entry, mark, peak, and P&L. They do not use the reference contract chip and stop-to-target rail. |
-| 07 Trades demo, closed | differs | Closed rows filter to SPY, QQQ, and IWM and open a detail sheet. The reference summary strip (net, wins, size) is not on this screen. |
+| 07 Trades demo, closed | matches | Closed index rows open a detail sheet, and the strip shows net, wins, and one-contract size. |
 | 08 More list | differs | The three groups, titles, chevrons, and live one-line summaries are there. Every row uses the same icon tile. |
 | 09 P&L empty | matches | The empty title and the one-contract explanation match. |
 | 10 P&L demo | differs | The gold equity curve, win count, and per-symbol totals are there. Profit factor, per trade, and max drawdown tiles are not. |
@@ -41,7 +41,7 @@ Reference stills: `mockups-v2/screenshots` in design-v2 (32 images, 440×956). C
 
 | Status | Shots |
 |---|---|
-| matches | 9 |
-| differs | 23 |
+| matches | 12 |
+| differs | 20 |
 
-9 of 32 reference shots match. The other 23 still differ in layout or a section the reference draws.
+12 of 32 reference shots match. The other 20 still differ in layout or a section the reference draws.
