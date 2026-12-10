@@ -94,6 +94,7 @@ final class TerminalStore {
     var barScale: BarScale = .sqrt
     var distanceMode = false
     var keyLevelsOnly = false
+    var ladderRangePct: Double = 0.02
     var muted = false
     var haptics = true
     var baseURL: String = "https://neutro-gamma.vercel.app"
@@ -227,6 +228,12 @@ final class TerminalStore {
         haptics = on
         UserDefaults.standard.set(on, forKey: "haptics")
         FeedbackEngine.shared.hapticsEnabled = on
+    }
+
+    func setLadderRange(_ pct: Double) {
+        ladderRangePct = pct
+        apply()
+        FeedbackEngine.shared.selection()
     }
 
     func setDistance(_ on: Bool) {
@@ -685,7 +692,7 @@ final class TerminalStore {
             now: millisNow(),
             iv: close == nil ? nil : iv,
             em: em,
-            rangePct: 0.0175,
+            rangePct: ladderRangePct,
             baseline: viewingHistory ? nil : baseline(),
             flip: sourceFlip)
         let call = sourceCap.levels?.zeroDte?.callWall?.strike ?? sourceCap.levels?.all?.callWall?.strike ?? built.rows.first { $0.badges.contains(.ceiling) }?.strike

@@ -84,6 +84,9 @@ struct GammaMapView: View {
                 Button("ALL") { store.keyLevelsOnly = false }
                 Button("KEY") { store.keyLevelsOnly = true }
                 Button(store.distanceMode ? "RAW" : "Δ FROM SPOT") { store.setDistance(!store.distanceMode) }
+                Button("±1%") { store.setLadderRange(0.01) }
+                Button("±2%") { store.setLadderRange(0.02) }
+                Button("±3%") { store.setLadderRange(0.03) }
             } label: {
                 Text(store.keyLevelsOnly ? "KEY" : "ALL")
                     .font(Theme.sans(10, .bold))
@@ -135,6 +138,12 @@ struct GammaMapView: View {
         }
     }
 
+    private var replayKingLabel: String {
+        guard let when = store.viewingHistory ? store.activeFrame?.capturedAt : store.gmap?.trail.last?.t else { return "" }
+        guard let point = store.gmap?.trail.min(by: { abs($0.t - when) < abs($1.t - when) }), let king = point.king else { return "" }
+        return "king \(Fmt.px(king, 0))"
+    }
+
     private var replayFlipLabel: String {
         let flip = store.viewingHistory ? store.activeFrame?.flip : store.quotedFlip.primary
         guard let flip else { return "flip —" }
@@ -144,6 +153,9 @@ struct GammaMapView: View {
 
     private var replayBar: some View {
         HStack(spacing: 8) {
+            Text(replayKingLabel)
+                .font(Theme.mono(10, .semibold))
+                .foregroundStyle(Theme.amber)
             Text(replayFlipLabel)
                 .font(Theme.mono(10, .semibold))
                 .foregroundStyle(Theme.text3)

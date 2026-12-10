@@ -36,7 +36,11 @@ struct LiveMapView: View {
         let overnight = store.tick?.overnight?.on == true || store.cap?.overnight == true
         let session = MarketCalendar.sessionOf(Date())
         let text: String? = {
-            if overnight { return "Overnight · levels are for the next 0DTE. Options are closed; spot is from the 24/5 feed." }
+            if overnight {
+                let notes = (store.tick?.overnight?.notes ?? []).prefix(3).compactMap(\.text).joined(separator: " ")
+                let base = store.tick?.overnight?.label ?? "Overnight · levels are for the next 0DTE. Options are closed; spot is from the 24/5 feed."
+                return notes.isEmpty ? base : "\(base) \(notes)"
+            }
             if session == .ah { return "After hours · 4:15–8:00 PM ET. Levels are from the close; the next 0DTE map starts at 9:30 AM ET." }
             if session == .closed { return "Market closed. Showing the last session." }
             if session == .pre { return "Pre-market. The regular session starts at 9:30 AM ET." }
@@ -56,12 +60,15 @@ struct LiveMapView: View {
     private var hero: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("\(store.symbol) · 0DTE").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("\(store.symbol) · 0DTE").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
+                    Text(etfName).font(Theme.sans(12)).foregroundStyle(Theme.text3)
+                }
                 Spacer()
                 Text(store.captureLabel).font(Theme.mono(11)).foregroundStyle(Theme.text3)
             }
             Text(Fmt.px(store.displaySpot))
-                .font(Theme.mono(52, .semibold))
+                .font(Theme.mono(56, .semibold))
                 .foregroundStyle(Theme.text1)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
@@ -95,6 +102,15 @@ struct LiveMapView: View {
         }
         .padding(16)
         .card()
+    }
+
+    private var etfName: String {
+        switch store.symbol {
+        case "SPY": return "SPDR S&P 500 ETF"
+        case "QQQ": return "Invesco QQQ Trust"
+        case "IWM": return "iShares Russell 2000 ETF"
+        default: return store.symbol
+        }
     }
 
     private var changeColor: Color {
@@ -225,6 +241,9 @@ struct LiveMapView: View {
             levelRow("Call wall", store.ladder?.callWall.map { Fmt.px($0, 0) } ?? "—", store.ladder?.callWall, store.ladder?.callWall.map { "k\($0)" })
             levelRow("King", store.ladder?.king.map { "\(Fmt.px($0, 0)) KF" } ?? "—", store.ladder?.king, store.ladder?.king.map { "k\($0)" })
             levelRow("Put wall", store.ladder?.putWall.map { Fmt.px($0, 0) } ?? "—", store.ladder?.putWall, store.ladder?.putWall.map { "k\($0)" })
+            if let em = store.emStraddle {
+                levelRow("Expected move", ExpectedMove.chip(em, example: store.emIsExample), nil, nil)
+            }
         }
         .padding(16)
         .card()
@@ -263,7 +282,8 @@ struct LiveMapView: View {
                     HStack {
                         VStack(alignment: .leading) {
                             Text("\(row.symbol) \(row.option ?? "")").font(Theme.mono(13, .semibold)).foregroundStyle(Theme.text1)
-                            Text(row.setup ?? "").font(Theme.sans(11)).foregroundStyle(Theme.text3)
+                            Text("\(row.setup ?? "") · \(Fmt.px(row.entry)) → \(Fmt.px(row.mark)) · peak \(row.peakRetPct.map { Fmt.sgn($0 * 100) + "%" } ?? "—")")
+                                .font(Theme.sans(11)).foregroundStyle(Theme.text3).lineLimit(2)
                         }
                         Spacer()
                         Text(Fmt.money(row.pnl)).font(Theme.mono(13, .semibold)).foregroundStyle((row.pnl ?? 0) >= 0 ? Theme.teal : Theme.coral)

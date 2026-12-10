@@ -8,6 +8,7 @@ struct RootView: View {
     var body: some View {
         VStack(spacing: 0) {
             StatusBar()
+            DeskMetaStrip()
             if store.page.showsSymbolPicker { TickerBar() }
             Group {
                 switch store.page {
@@ -290,19 +291,19 @@ struct MoreListView: View {
                 Text("Performance, model and research. Everything here is read-only.")
                     .font(Theme.sans(15)).foregroundStyle(Theme.text2)
                 group("PERFORMANCE", [
-                    AnyView(moreRow(.pnl, "No graded index trades yet")),
+                    AnyView(moreRow(.pnl, pnlLine)),
                     AnyView(moreRow(.shadows, shadowLine)),
-                    AnyView(moreRow(.uoa, "Scanner off · index prints only"))
+                    AnyView(moreRow(.uoa, uoaLine))
                 ])
                 group("MODEL", [
-                    AnyView(moreRow(.belief, "Regime odds for \(store.symbol)")),
-                    AnyView(moreRow(.review, "Written after the close")),
-                    AnyView(moreRow(.learning, "Graded ideas for the index book"))
+                    AnyView(moreRow(.belief, beliefLine)),
+                    AnyView(moreRow(.review, reviewLine)),
+                    AnyView(moreRow(.learning, learningLine))
                 ])
                 group("RESEARCH", [
-                    AnyView(moreRow(.research, "Sessions on file · live scores at the open")),
+                    AnyView(moreRow(.research, researchLine)),
                     AnyView(moreRow(.book, "Rules for the next session")),
-                    AnyView(moreRow(.context, "Zones and the closing map"))
+                    AnyView(moreRow(.context, "Zones, implied move, and the tape"))
                 ])
             }
             .padding(16)
@@ -311,10 +312,62 @@ struct MoreListView: View {
     }
 
     private var shadowLine: String {
-        if let net = store.payload("shadows")?["live_baseline"]?["all"]?["net"]?.doubleValue ?? store.payload("shadows")?["live_baseline"]?["today"]?["net"]?.doubleValue {
-            return "Live exit rule \(Fmt.money(net))"
+        let today = store.payload("shadows")?["live_baseline"]?["today"]
+        if let net = today?["net"]?.doubleValue {
+            let n = Int(today?["n"]?.doubleValue ?? 0)
+            return "Live exit rule \(Fmt.money(net)) · \(n) trades"
         }
         return "Paper book · nothing is an order"
+    }
+
+    private var pnlLine: String {
+        let rows = (store.decodePayload(TradesClosedPayload.self, key: "trades_closed")?.closed ?? []).filter {
+            IndexBook.contains($0.symbol) && !($0.option ?? "").contains("/")
+        }
+        guard !rows.isEmpty else { return "No graded index trades yet" }
+        let net = rows.reduce(0) { $0 + ($1.pnl1cMid ?? $1.pnlMid ?? 0) }
+        return "\(Fmt.money(net)) · \(rows.count) trades · 1 contract"
+    }
+
+    private var uoaLine: String {
+        let on = store.payload("uoa")?["status"]?["enabled"]?.bool == true
+        let net = store.payload("uoa")?["as_run"]?["cons"]?["net"]?.doubleValue
+        let state = on ? "Scanner on" : "Scanner off"
+        return net.map { "\(state) · ask-to-bid \(Fmt.money($0))" } ?? state
+    }
+
+    private var beliefLine: String {
+        let belief = store.payload("belief")?["syms"]?[store.symbol]
+        let name = DeskWords.phrase(belief?["regime_top"]?.stringValue)
+        let odds = belief?["regime"]?[belief?["regime_top"]?.stringValue ?? ""]?.doubleValue
+        guard !name.isEmpty else { return "Regime odds for \(store.symbol)" }
+        return odds.map { "\(store.symbol) \(name) · \(Int(($0 * 100).rounded()))% odds" } ?? "\(store.symbol) \(name)"
+    }
+
+    private var reviewLine: String {
+        let review = store.payload("hypotheses")?["review"]
+        let pass = review?["hypotheses"]?["pass"]?.doubleValue
+        let n = review?["hypotheses"]?["n"]?.doubleValue
+        if let day = review?["day"]?.stringValue, let pass, let n {
+            return "\(day) · \(Int(pass)) of \(Int(n)) passed"
+        }
+        return "Written after the close"
+    }
+
+    private var learningLine: String {
+        if let overall = store.payload("journal")?["overall"]?.arrayValue?.first ?? store.payload("playbook")?["scorecard"]?["live"]?["overall"]?.arrayValue?.first,
+           let rate = overall["hit_rate"]?.doubleValue {
+            let graded = Int(overall["graded"]?.doubleValue ?? 0)
+            return String(format: "Idea hit rate %.1f%% · %d graded", rate * 100, graded)
+        }
+        return "Graded ideas for the index book"
+    }
+
+    private var researchLine: String {
+        let days = store.payload("research")?["n_days"]?.doubleValue
+        let auc = store.payload("research")?["model"]?["oos_auc"]?.doubleValue
+        if let days, let auc { return "\(Int(days)) sessions · AUC \(String(format: "%.2f", auc))" }
+        return "Sessions on file · live scores at the open"
     }
 
     private func moreRow(_ module: MoreModule, _ subtitle: String) -> some View {

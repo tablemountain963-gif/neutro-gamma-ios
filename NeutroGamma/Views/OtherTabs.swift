@@ -5,10 +5,24 @@ enum DeskWords {
     static func phrase(_ raw: String?) -> String {
         guard let raw, !raw.isEmpty else { return "" }
         switch raw {
-        case "neg_squeeze": return "Negative squeeze"
+        case "neg_squeeze": return "Negative-gamma squeeze"
         case "king_node": return "King node"
         case "range_fade": return "Range fade"
         case "neg_slide": return "Negative slide"
+        case "drift_to_flip": return "Drift toward flip"
+        case "pos_pin": return "Positive-gamma pin"
+        case "neg_trend": return "Negative-gamma trend"
+        case "neg_reversal": return "Negative-gamma reversal"
+        case "neg_open": return "Negative-gamma open"
+        case "neg_chop": return "Negative-gamma chop"
+        case "pos_trend": return "Positive-gamma trend"
+        case "day_top": return "Day-top zone"
+        case "vol_expanding": return "Expanding"
+        case "trend_up": return "Trend up"
+        case "cw_roll_down": return "Call wall rolls down"
+        case "live_watch": return "Live watcher"
+        case "stop": return "Stopped"
+        case "target": return "Target hit"
         default:
             return raw.replacingOccurrences(of: "_", with: " ").capitalized
         }
@@ -77,6 +91,9 @@ struct SignalsView: View {
                                 if let align = card["alignment"]?.doubleValue {
                                     Text(String(format: "align %.0f%%", align * 100)).font(Theme.mono(12)).foregroundStyle(Theme.text2)
                                 }
+                                if let rvol = card["rvol_cum"]?.doubleValue {
+                                    Text(String(format: "RVOL %.2f×", rvol)).font(Theme.mono(12)).foregroundStyle(Theme.text3)
+                                }
                                 Text(card["confidence"].map { "conf \($0.display())" } ?? "").font(Theme.mono(12)).foregroundStyle(Theme.text2)
                                 if let plan = card["plan"]?.object?["dir"]?.display() {
                                     Text(plan).font(Theme.mono(12, .bold)).foregroundStyle(Theme.amber)
@@ -121,13 +138,24 @@ struct TradesView: View {
     @Environment(TerminalStore.self) private var store
     @State private var openFocus: OpenTradeRow?
     @State private var closedFocus: ClosedTradeRow?
+    @State private var dayFilter = "ALL"
+    @State private var setupFilter = "ALL"
+    @State private var resultFilter = "ALL"
+    @State private var shareURL: URL?
 
     var body: some View {
         let book = store.decodePayload(TradesOpenPayload.self, key: "trades_open")
         let history = store.decodePayload(TradesClosedPayload.self, key: "trades_closed")
         let open = (book?.open ?? []).filter { IndexBook.contains($0.symbol) && !($0.option ?? "").contains("/") }
-        let closed = (history?.closed ?? []).filter { IndexBook.contains($0.symbol) && !($0.option ?? "").contains("/") }
-        let showBook = !store.demoMode && !(open.isEmpty && closed.isEmpty)
+        let closedAll = (history?.closed ?? []).filter { IndexBook.contains($0.symbol) && !($0.option ?? "").contains("/") }
+        let days = ["ALL"] + Array(Array(Set(closedAll.compactMap(\.day))).sorted().reversed())
+        let setups = ["ALL"] + Array(Set(closedAll.compactMap(\.setup))).sorted()
+        let closed = closedAll.filter { row in
+            (dayFilter == "ALL" || row.day == dayFilter)
+                && (setupFilter == "ALL" || row.setup == setupFilter)
+                && (resultFilter == "ALL" || (resultFilter == "win" ? (row.pnl1cMid ?? row.pnlMid ?? 0) > 0 : (row.pnl1cMid ?? row.pnlMid ?? 0) <= 0))
+        }
+        let showBook = !(open.isEmpty && closedAll.isEmpty)
         return ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 FeedStatusCard()
@@ -137,6 +165,16 @@ struct TradesView: View {
                         message: "Trades from Neutro's published book show up here with live marks. Other tickers are filtered out."
                     )
                 } else {
+                    HStack {
+                        filterMenu("Day", days, $dayFilter)
+                        filterMenu("Setup", setups, $setupFilter)
+                        filterMenu("Result", ["ALL", "win", "loss"], $resultFilter)
+                        Spacer()
+                        Button("Share CSV") {
+                            shareURL = TradeCSV.write(closed)
+                        }
+                        .font(Theme.sans(12, .semibold)).foregroundStyle(Theme.goldPale)
+                    }
                     Text("Open").font(Theme.sans(12, .bold)).foregroundStyle(Theme.text3)
                     if open.isEmpty { Text("No open index trades.").foregroundStyle(Theme.text2) }
                     ForEach(open) { row in
@@ -160,6 +198,21 @@ struct TradesView: View {
         .refreshable { await store.forceRefresh() }
         .sheet(item: $openFocus) { row in tradeDetail(title: "\(row.symbol) \(row.option ?? "")", lines: openLines(row)) }
         .sheet(item: $closedFocus) { row in tradeDetail(title: "\(row.symbol ?? "") \(row.option ?? "")", lines: closedLines(row)) }
+        .sheet(isPresented: Binding(get: { shareURL != nil }, set: { if !$0 { shareURL = nil } })) {
+            if let shareURL { ShareSheet(url: shareURL) }
+        }
+    }
+
+    private func filterMenu(_ title: String, _ options: [String], _ selection: Binding<String>) -> some View {
+        Menu {
+            ForEach(options, id: \.self) { option in
+                Button(option == "ALL" ? "All" : DeskWords.phrase(option)) { selection.wrappedValue = option }
+            }
+        } label: {
+            Text(selection.wrappedValue == "ALL" ? title : DeskWords.phrase(selection.wrappedValue))
+                .font(Theme.sans(12, .semibold))
+                .foregroundStyle(Theme.goldPale)
+        }
     }
 
     private func openLines(_ row: OpenTradeRow) -> [(String, String)] {
@@ -266,174 +319,55 @@ struct ModuleView: View {
 
     @ViewBuilder private var moduleBody: some View {
         switch module {
-        case .shadows: shadowsCard
-        case .uoa: uoaCard
+        case .shadows: DeskShadows()
+        case .uoa: DeskUOA()
         case .pnl: pnl
-        case .learning: learningCard
-        case .research: researchCard
-        case .belief: beliefCard
-        case .review: reviewCard
-        case .book: bookCard
-        case .context: contextCard
+        case .learning: DeskLearning()
+        case .research: DeskResearch()
+        case .belief: DeskBelief()
+        case .review: DeskReview()
+        case .book: DeskBook()
+        case .context: DeskContext()
         }
-    }
-
-    private var shadowsCard: some View {
-        let root = store.payload("shadows")
-        let today = root?["live_baseline"]?["today"]
-        let note = root?["note"]?.stringValue
-        return VStack(alignment: .leading, spacing: 8) {
-            if let note { Text(note).font(Theme.sans(14)).foregroundStyle(Theme.text2) }
-            if let net = today?["net"]?.doubleValue {
-                Text(Fmt.money(net)).font(Theme.mono(28, .semibold)).foregroundStyle(net >= 0 ? Theme.teal : Theme.coral)
-                Text("Paper net today. Nothing here is an order.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
-            } else {
-                Text("No paper book published yet.").font(Theme.sans(14)).foregroundStyle(Theme.text2)
-            }
-            if let wins = today?["wins"]?.doubleValue, let n = today?["n"]?.doubleValue, n > 0 {
-                Text("\(Int(wins)) of \(Int(n)) green").font(Theme.mono(13)).foregroundStyle(Theme.text1)
-            }
-        }
-        .padding(14).card()
-    }
-
-    private var contextCard: some View {
-        let zones = store.payload("ctx")?["zones"]
-        return VStack(alignment: .leading, spacing: 10) {
-            if zones == nil {
-                Text("No mapped levels yet.").font(Theme.sans(14)).foregroundStyle(Theme.text2)
-            }
-            ForEach(IndexBook.symbols, id: \.self) { symbol in
-                if let zone = zones?[symbol] {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(symbol).font(Theme.sans(16, .bold)).foregroundStyle(Theme.text1)
-                        Text(zone["contract"]?.stringValue ?? "Futures map")
-                            .font(Theme.sans(13)).foregroundStyle(Theme.text2)
-                        if let session = zone["session"]?.stringValue {
-                            Text("Session \(session)").font(Theme.mono(12)).foregroundStyle(Theme.text3)
-                        }
-                        if let ref = zone["ref"]?.doubleValue {
-                            Text("Reference \(Fmt.px(ref))").font(Theme.mono(13)).foregroundStyle(Theme.text1)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12).card(14)
-                }
-            }
-        }
-    }
-
-    private var uoaCard: some View {
-        let enabled = store.payload("uoa")?["status"]?["enabled"]?.bool == true
-        return EmptyDesk(
-            title: "Unusual options",
-            message: enabled
-                ? "Prints for SPY, QQQ and IWM show up here while the regular session is open."
-                : "This watch is off. When it is armed, SPY, QQQ and IWM prints from the regular session show up here. Nothing is listed right now."
-        )
-    }
-
-    private var researchCard: some View {
-        let days = store.payload("research")?["n_days"]?.doubleValue
-        return EmptyDesk(
-            title: "Research library",
-            message: days.map { "\($0.formatted(.number.precision(.fractionLength(0)))) sessions are on file. Live scores for the day start at the 9:30 AM ET open." }
-                ?? "The research library publishes after the close. Live scores start at the next 9:30 AM ET open."
-        )
-    }
-
-    private var beliefCard: some View {
-        EmptyDesk(
-            title: "Belief",
-            message: "Landing zones and defense publish with the live session, Monday to Friday from 8:30 AM to 4:15 PM ET. After the close and on weekends this card stays quiet."
-        )
-    }
-
-    private var reviewCard: some View {
-        EmptyDesk(
-            title: "Nightly review",
-            message: "The self-review and the next session's game plan are written after the close. They show up here the following morning."
-        )
-    }
-
-    private var bookCard: some View {
-        EmptyDesk(
-            title: "Strategy book",
-            message: "The book is built after the close. It lists the rules for the next session. Nothing is published for tonight yet."
-        )
-    }
-
-    private var learningCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let markdown = learningMarkdown {
-                Text(markdownText(markdown)).font(Theme.sans(14)).foregroundStyle(Theme.text1)
-            } else {
-                Text("No learning note is published.").font(Theme.sans(14)).foregroundStyle(Theme.text2)
-            }
-        }
-    }
-
-    private func noteCard(_ root: JSONValue?, title: String, empty: String) -> some View {
-        let note = root?["note"]?.stringValue
-        let disabled = root?["disabled"]?.bool == true || root?["available"]?.bool == false
-        return VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(Theme.sans(13, .bold)).foregroundStyle(Theme.text3)
-            if disabled {
-                Text("This desk feed is switched off.").font(Theme.sans(14)).foregroundStyle(Theme.text2)
-            } else if let note {
-                Text(note).font(Theme.sans(14)).foregroundStyle(Theme.text1)
-            } else if root == nil {
-                Text(empty).font(Theme.sans(14)).foregroundStyle(Theme.text2)
-            } else {
-                Text(empty).font(Theme.sans(14)).foregroundStyle(Theme.text2)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14).card()
-    }
-
-    private var learningMarkdown: String? {
-        guard let docs = store.payload("docs") else { return nil }
-        return findMarkdown(docs)
-    }
-
-    private func findMarkdown(_ value: JSONValue) -> String? {
-        if case .string(let text) = value, text.contains("\n"), text.count > 40 { return text }
-        if let object = value.object {
-            if let md = object["md"]?.stringValue ?? object["markdown"]?.stringValue { return md }
-            for key in ["brief", "learning", "findings", "observations"] {
-                if let nested = object[key], let found = findMarkdown(nested) { return found }
-            }
-        }
-        return nil
-    }
-
-    private func markdownText(_ raw: String) -> AttributedString {
-        let stripped = raw.replacingOccurrences(of: #"!\[[^\]]*\]\([^)]*\)"#, with: "", options: .regularExpression)
-        let cleaned = DeskWords.clean(stripped)
-        return (try? AttributedString(markdown: cleaned)) ?? AttributedString(cleaned)
     }
 
     private var pnl: some View {
         let closed = (store.decodePayload(TradesClosedPayload.self, key: "trades_closed")?.closed ?? []).filter {
-            IndexBook.contains($0.symbol) && !($0.option ?? "").contains("/") && !store.demoMode
+            IndexBook.contains($0.symbol) && !($0.option ?? "").contains("/")
         }
         let ordered = closed.sorted { ($0.day ?? "") < ($1.day ?? "") }
-        let points = ordered.enumerated().map { index, row in PnLPoint(index: index, cum: ordered.prefix(index + 1).reduce(0) { $0 + ($1.pnlMid ?? 0) }) }
-        let total = ordered.reduce(0) { $0 + ($1.pnlMid ?? 0) }
+        let one = { (row: ClosedTradeRow) in row.pnl1cMid ?? row.pnlMid ?? 0 }
+        let points = ordered.enumerated().map { index, row in PnLPoint(index: index, cum: ordered.prefix(index + 1).reduce(0) { $0 + one($1) }) }
+        let total = ordered.reduce(0) { $0 + one($1) }
+        let wins = ordered.filter { one($0) > 0 }.count
         return VStack(alignment: .leading, spacing: 8) {
             if closed.isEmpty {
                 Text("No graded SPY, QQQ or IWM trades yet").font(Theme.sans(16, .semibold)).foregroundStyle(Theme.text1)
                 Text("Stats are computed in the app from closed index trades, one contract each. Modelled multi-leg briefs stay out.").font(Theme.sans(13)).foregroundStyle(Theme.text2)
             }
             if !closed.isEmpty {
-                Text(Fmt.money(total)).font(Theme.mono(28, .semibold)).foregroundStyle(total >= 0 ? Theme.teal : Theme.coral)
+                Text(Fmt.money(total)).font(Theme.mono(32, .semibold)).foregroundStyle(total >= 0 ? Theme.teal : Theme.coral)
+                Text("\(wins) of \(ordered.count) green · one contract").font(Theme.sans(13)).foregroundStyle(Theme.text2)
+                ForEach(IndexBook.symbols, id: \.self) { symbol in
+                    let rows = ordered.filter { $0.symbol == symbol }
+                    if !rows.isEmpty {
+                        let net = rows.reduce(0) { $0 + one($1) }
+                        HStack {
+                            Text(symbol).font(Theme.sans(14, .semibold)).foregroundStyle(Theme.text1)
+                            Spacer()
+                            Text("\(rows.count)").font(Theme.mono(12)).foregroundStyle(Theme.text3)
+                            Text(Fmt.money(net)).font(Theme.mono(13, .semibold)).foregroundStyle(net >= 0 ? Theme.teal : Theme.coral)
+                        }
+                    }
+                }
             }
             Text("One contract per trade, held to its exit.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
             if points.count > 1 {
                 Chart(points) { point in
                     LineMark(x: .value("n", point.index), y: .value("pnl", point.cum))
-                        .foregroundStyle(Theme.sky)
+                        .foregroundStyle(Theme.goldPale)
+                    AreaMark(x: .value("n", point.index), y: .value("pnl", point.cum))
+                        .foregroundStyle(Theme.gold.opacity(0.28))
                 }
                 .chartXAxis(.hidden)
                 .frame(height: 120)
