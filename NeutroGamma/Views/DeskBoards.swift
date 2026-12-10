@@ -51,6 +51,12 @@ struct DeskShadows: View {
             if let stats {
                 Text("\(Fmt.money(stats.net)) · \(Desk.pct(stats.rate)) · \(Int(stats.n)) trades")
                     .font(Theme.mono(12)).foregroundStyle(stats.net >= 0 ? Theme.teal : Theme.coral)
+                if let win = book?["avg_win"]?.doubleValue, let loss = book?["avg_loss"]?.doubleValue {
+                    Text("Avg win \(Fmt.money(win)) · loss \(Fmt.money(loss))").font(Theme.sans(12)).foregroundStyle(Theme.text3)
+                }
+            }
+            if let review = row["review_label"]?.stringValue {
+                Text("Review \(review)").font(Theme.sans(12)).foregroundStyle(Theme.text3)
             }
         }
         .padding(.vertical, 4)
@@ -76,8 +82,8 @@ struct DeskUOA: View {
                 }
             }
             HStack(spacing: 10) {
-                runTile("MID", root?["as_run"]?["mid"])
-                runTile("ASK − BID", root?["as_run"]?["cons"])
+                runTile("At mid", root?["as_run"]?["mid"], gold: false)
+                runTile("Buy ask, sell bid", root?["as_run"]?["cons"], gold: true)
             }
             DeskCard(title: "PROFILES") {
                 ForEach(root?["profiles"]?.arrayValue ?? [], id: \.selfID) { row in
@@ -117,7 +123,7 @@ struct DeskUOA: View {
         }
     }
 
-    private func runTile(_ title: String, _ book: JSONValue?) -> some View {
+    private func runTile(_ title: String, _ book: JSONValue?, gold: Bool) -> some View {
         let stats = Desk.book(book)
         return VStack(alignment: .leading, spacing: 4) {
             Text(title).font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.goldPale)
@@ -127,6 +133,9 @@ struct DeskUOA: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .card(14)
+        .overlay {
+            if gold { RoundedRectangle(cornerRadius: 14).stroke(Theme.gold.opacity(0.7), lineWidth: 1) }
+        }
     }
 }
 

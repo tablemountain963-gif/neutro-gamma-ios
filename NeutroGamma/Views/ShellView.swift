@@ -435,6 +435,14 @@ struct FeedStatusCard: View {
                     .font(Theme.sans(14, .bold)).foregroundStyle(NG2.goldInk)
                     .padding(.horizontal, 14).padding(.vertical, 8)
                     .background(NG2.brushed, in: Capsule())
+            } else if store.serverReachable == false && store.tick == nil && store.cap == nil {
+                Text("Can't reach Neutro").font(Theme.sans(15, .semibold)).foregroundStyle(Theme.crimson)
+                Text("The last request failed. Old numbers are hidden so nothing stale passes for live.")
+                    .font(Theme.sans(13)).foregroundStyle(Theme.text2)
+                Button("Try again") { Task { await store.forceRefresh() } }
+                    .font(Theme.sans(14, .bold)).foregroundStyle(NG2.goldInk)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(NG2.brushed, in: Capsule())
             } else if store.demoMode {
                 Text("Demo data").font(Theme.sans(13, .bold)).foregroundStyle(Theme.goldPale)
                 Text("SPY, QQQ and IWM only. Turn it off in Settings.")

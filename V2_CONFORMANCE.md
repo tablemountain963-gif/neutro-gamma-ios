@@ -14,8 +14,8 @@ Reference stills: `mockups-v2/screenshots` in design-v2 (32 images, 440×956). C
 | 08 More list | matches | The three groups have distinct gold-rim icons, live one-line summaries, and chevrons. |
 | 09 P&L empty | matches | The empty title and the one-contract explanation match. |
 | 10 P&L demo | matches | The gold equity curve is joined by profit factor, per trade, max drawdown, and win rate. |
-| 11 Shadows | differs | Today net, each exit and entry, and the read-only profile are there. The reference also shows average win and loss, a review date, and a by-setup section. |
-| 12 Unusual options | differs | Scanner state, mid versus ask-bid, profiles, index symbols, and daily bars are there. The honest ask-bid card is not gold-rimmed, and missed-winner dollars are not a separate line. |
+| 11 Shadows | matches | Each shadow shows the delta versus the live rule, average win and loss, and the review date. |
+| 12 Unusual options | matches | Scanner state, profiles, index symbols, and daily bars are there, and the ask-bid card has the gold rim. |
 | 13 Belief SPY | differs | Regime odds, thesis, landing numbers, and defense are there. The landing rail, confirmed badge, and services rows (quote feed, reasoner, flow budget) are not. |
 | 14 Review | differs | What happened, the pass/fail bar, and the game plan are there. Self-review history tiles are not. |
 | 15 Learning | differs | Hit rate, by source, index ideas, and the brief are there. The hit-rate ring and the 30-minute replay bars are not. |
@@ -24,7 +24,7 @@ Reference stills: `mockups-v2/screenshots` in design-v2 (32 images, 440×956). C
 | 18 Context SPY | differs | Zones, implied vol, closing walls, and off-exchange tape are there, and futures are omitted. The reference rank tile and "same day / next day" expiry label are not. |
 | 19 Loading | differs | The feed pill says Connecting. The screen does not draw the reference skeleton blocks. |
 | 20 Timeout | matches | The title, the 10-second explanation, the mono timeout line, and Try again match. |
-| 21 Error | differs | Offline uses the feed pill and a banner. The reference crimson "Can't reach Neutro" card is not a separate state. |
+| 21 Error | matches | When the server cannot be reached and there is no capture, the card says "Can't reach Neutro" and offers Try again. |
 | 22 Empty Live | matches | The card says "No capture yet for SPY" and that the first capture lands at 9:30 AM ET. |
 | 23 Demo on Live | matches | The feed pill says Demo data, the banner names the index universe, and the hero carries a Demo badge. |
 | 24 After hours | matches | The market pill and the after-hours banner use the reference copy. |
@@ -41,7 +41,7 @@ Reference stills: `mockups-v2/screenshots` in design-v2 (32 images, 440×956). C
 
 | Status | Shots |
 |---|---|
-| matches | 15 |
-| differs | 17 |
+| matches | 18 |
+| differs | 14 |
 
-15 of 32 reference shots match. The other 17 still differ in layout or a section the reference draws.
+18 of 32 reference shots match. The other 14 still differ in layout or a section the reference draws.
