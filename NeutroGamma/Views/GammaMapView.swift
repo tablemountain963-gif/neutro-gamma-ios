@@ -131,7 +131,7 @@ struct GammaMapView: View {
                 LazyVStack(spacing: 2, pinnedViews: [.sectionHeaders]) {
                     Section {
                         ForEach(items) { item in
-                            identified(item).id(item.id)
+                            row(item).id(item.id)
                         }
                     } header: {
                         columnHeader
@@ -244,16 +244,6 @@ struct GammaMapView: View {
         max(visibleRows.map { abs($0.gex ?? 0) }.max() ?? 1, 1)
     }
 
-    @ViewBuilder private func identified(_ item: LadderItem) -> some View {
-        if item.id == firstStrikeID {
-            row(item).accessibilityIdentifier("ladder-first")
-        } else if item.id == lastStrikeID {
-            row(item).accessibilityIdentifier("ladder-last")
-        } else {
-            row(item)
-        }
-    }
-
     @ViewBuilder private func row(_ item: LadderItem) -> some View {
         switch item {
         case .spot(let spot):
@@ -300,7 +290,7 @@ struct GammaMapView: View {
             }
             .frame(height: 20)
         case .strike(let row):
-            StrikeRowView(row: row, maxAbs: maxAbs, scrubbed: scrubStrike == row.strike)
+            StrikeRowView(row: row, maxAbs: maxAbs, scrubbed: scrubStrike == row.strike, edgeID: item.id == firstStrikeID ? "ladder-first" : item.id == lastStrikeID ? "ladder-last" : nil)
                 .onTapGesture {
                     guard !store.viewingHistory else { store.banner = "Replay: back to live to inspect a strike"; return }
                     scrubStrike = nil
@@ -457,6 +447,7 @@ struct StrikeRowView: View {
     var row: GammaStrikeRow
     var maxAbs: Double
     var scrubbed: Bool
+    var edgeID: String? = nil
 
     var body: some View {
         let gex = row.gex ?? 0
@@ -500,6 +491,7 @@ struct StrikeRowView: View {
         .modifier(LevelCopyGesture(enabled: isKingFlag || isCallWall) { store.copyLevelSummary() })
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityName)
+        .accessibilityIdentifier(edgeID ?? "strike-\(row.strikeText)")
     }
 
     private var isCallWall: Bool {
