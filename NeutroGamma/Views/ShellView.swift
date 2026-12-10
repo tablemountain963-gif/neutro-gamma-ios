@@ -451,9 +451,9 @@ struct EmptyFeed: View {
     var kind: String
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(store.demoMode ? "Sample \(kind) has no capture for \(store.symbol)." : "\(kind) has no capture yet.")
+            Text(kind == "Live Map" ? "No capture yet for \(store.symbol)" : "\(kind) has no capture yet.")
                 .font(Theme.sans(16, .semibold)).foregroundStyle(Theme.text1)
-            Text(store.banner ?? "Pull to refresh, or sign in if this phone has no session.")
+            Text(kind == "Live Map" ? "The first capture of the session lands at 9:30 AM ET. Levels appear here the moment it does." : (store.banner ?? "Pull to refresh, or sign in if this phone has no session."))
                 .font(Theme.sans(13)).foregroundStyle(Theme.text2)
             Button("Retry") { Task { await store.forceRefresh() } }
                 .font(Theme.sans(14, .bold)).foregroundStyle(Theme.sky)

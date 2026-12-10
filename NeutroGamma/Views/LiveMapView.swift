@@ -14,7 +14,6 @@ struct LiveMapView: View {
                     EmptyFeed(kind: "Live Map")
                 } else {
                 hero
-                bento
                 levels
                 SessionPriceChart()
                 GexByStrikeChart()
@@ -59,43 +58,46 @@ struct LiveMapView: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("\(store.symbol) · 0DTE").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
+                    HStack(spacing: 6) {
+                        Text(store.symbol).font(Theme.sans(15, .semibold)).foregroundStyle(Theme.text1)
+                        if store.demoMode {
+                            Text("Demo")
+                                .font(Theme.sans(10, .bold))
+                                .foregroundStyle(Theme.goldPale)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .overlay(Capsule().stroke(Theme.gold.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
+                        }
+                    }
                     Text(etfName).font(Theme.sans(12)).foregroundStyle(Theme.text3)
                 }
                 Spacer()
-                Text(store.captureLabel).font(Theme.mono(11)).foregroundStyle(Theme.text3)
+                Text(store.captureLabel).font(Theme.mono(11)).foregroundStyle(Theme.text3).multilineTextAlignment(.trailing)
             }
             Text(Fmt.px(store.displaySpot))
                 .font(Theme.mono(56, .semibold))
                 .foregroundStyle(Theme.text1)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(store.dayChange.headline)
                     .font(Theme.mono(15, .semibold))
                     .foregroundStyle(changeColor)
-                Text(store.dayChange.note)
+                Text(priorCloseLine)
                     .font(Theme.sans(12))
                     .foregroundStyle(Theme.text3)
                     .lineLimit(2)
-                if !store.dayChange.isTrusted {
-                    Text("prior close unverified")
-                        .font(Theme.sans(9.5, .bold))
-                        .foregroundStyle(Theme.amber)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Theme.amber.opacity(0.08), in: Capsule())
-                        .overlay(Capsule().stroke(Theme.amber.opacity(0.4), lineWidth: 0.5))
-                }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(dayChangeLabel)
             if let high = store.sessionHigh, let low = store.sessionLow {
-                Text("H \(Fmt.px(high)) · L \(Fmt.px(low))")
-                    .font(Theme.mono(12))
-                    .foregroundStyle(Theme.text2)
+                HStack {
+                    Text("Session low \(Fmt.px(low))").font(Theme.mono(12)).foregroundStyle(Theme.text2)
+                    Spacer()
+                    Text("Session high \(Fmt.px(high))").font(Theme.mono(12)).foregroundStyle(Theme.text2)
+                }
             }
             regime
             spark
@@ -119,6 +121,13 @@ struct LiveMapView: View {
         return points >= 0 ? Theme.teal : Theme.coral
     }
 
+    private var priorCloseLine: String {
+        if let prior = store.dashboardPrior {
+            return "vs close · \(Fmt.px(prior))"
+        }
+        return store.dayChange.note
+    }
+
     private var dayChangeLabel: String {
         let number = store.dayChange.headline
         if store.dayChange.isTrusted { return "Day change \(number)" }
@@ -126,19 +135,28 @@ struct LiveMapView: View {
     }
 
     private var regime: some View {
-        let negative = store.summary?.regime != .positive
-        return HStack(alignment: .top, spacing: 8) {
-            Text(negative ? "▼ NEGATIVE GAMMA" : "▲ POSITIVE GAMMA")
-                .font(Theme.sans(11, .bold))
-                .foregroundStyle(negative ? Theme.crimson : Theme.teal)
-            Text(store.summary?.playbook ?? "")
-                .font(Theme.sans(12.5))
-                .foregroundStyle(Theme.text2)
+        let net = store.cap?.netGex
+        let negative = (net ?? 0) <= 0
+        let tone = negative ? Theme.crimson : Theme.teal
+        let sentence = negative
+            ? "Dealers are short gamma: they sell into drops and buy into rips, so moves stretch."
+            : "Dealers are long gamma: they lean against moves, so price tends to pin."
+        return HStack(alignment: .top, spacing: 10) {
+            RoundedRectangle(cornerRadius: 2).fill(tone).frame(width: 3)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(negative ? "Negative gamma" : "Positive gamma")
+                        .font(Theme.sans(16, .semibold)).foregroundStyle(tone)
+                    Text(Fmt.money(net)).font(Theme.mono(16, .semibold)).foregroundStyle(tone)
+                }
+                Text(sentence).font(Theme.sans(13)).foregroundStyle(Theme.text2)
+                Text("Delta-adjusted gamma \(Fmt.money(store.cap?.netDa)) · 0DTE only")
+                    .font(Theme.sans(12)).foregroundStyle(Theme.text3)
+            }
         }
-        .padding(10)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background((negative ? Theme.crimson : Theme.teal).opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke((negative ? Theme.crimson : Theme.teal).opacity(0.28), lineWidth: 0.5))
+        .background(tone.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private var spark: some View {
@@ -233,20 +251,50 @@ struct LiveMapView: View {
     }
 
     private var levels: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("LEVELS").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3).padding(.bottom, 8)
-            levelRow("Flip", store.quotedFlip.primaryText, store.quotedFlip.primary, "flip")
-            levelRow(QuotedFlip.cumulativeLabel, store.quotedFlip.cumulativeText, store.quotedFlip.cumulative, "flip")
-            levelRow(QuotedFlip.chainLabel, store.quotedFlip.chainText, store.quotedFlip.chain, nil)
-            levelRow("Call wall", store.ladder?.callWall.map { Fmt.px($0, 0) } ?? "—", store.ladder?.callWall, store.ladder?.callWall.map { "k\($0)" })
-            levelRow("King", store.ladder?.king.map { "\(Fmt.px($0, 0)) KF" } ?? "—", store.ladder?.king, store.ladder?.king.map { "k\($0)" })
-            levelRow("Put wall", store.ladder?.putWall.map { Fmt.px($0, 0) } ?? "—", store.ladder?.putWall, store.ladder?.putWall.map { "k\($0)" })
-            if let em = store.emStraddle {
-                levelRow("Expected move", ExpectedMove.chip(em, example: store.emIsExample), nil, nil)
+        VStack(alignment: .leading, spacing: 8) {
+            Text("KEY LEVELS").font(Theme.sans(11, .bold)).tracking(1.2).foregroundStyle(Theme.goldPale)
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                levelTile("CALL WALL", store.ladder?.callWall, gex: gex(at: store.ladder?.callWall), tint: Theme.sky, scroll: store.ladder?.callWall.map { "k\($0)" })
+                levelTile(kingPutTitle, store.ladder?.king ?? store.ladder?.putWall, gex: gex(at: store.ladder?.king ?? store.ladder?.putWall), tint: Theme.crimson, scroll: (store.ladder?.king ?? store.ladder?.putWall).map { "k\($0)" })
+                levelTile("GAMMA FLIP", store.quotedFlip.primary, gex: nil, tint: Theme.goldPale, scroll: "flip", extra: store.quotedFlip.primary == nil ? "No flip in range" : store.quotedFlip.sourceTag)
+                levelTile("EXPECTED MOVE", nil, gex: nil, tint: Theme.gold, scroll: nil, valueText: store.emStraddle.map { ExpectedMove.chip($0, example: store.emIsExample) } ?? "—", extra: store.emStraddle == nil ? "Hidden until a fresh straddle" : nil)
+            }
+            if store.quotedFlip.cumulative != nil {
+                Text("\(QuotedFlip.cumulativeLabel) \(store.quotedFlip.cumulativeText)")
+                    .font(Theme.sans(12)).foregroundStyle(Theme.text3)
             }
         }
-        .padding(16)
-        .card()
+    }
+
+    private var kingPutTitle: String {
+        if let king = store.ladder?.king, let put = store.ladder?.putWall, abs(king - put) < 0.01 { return "KING · PUT WALL" }
+        return store.ladder?.king != nil ? "KING" : "PUT WALL"
+    }
+
+    private func gex(at strike: Double?) -> Double? {
+        guard let strike else { return nil }
+        return store.ladder?.rows.first { abs($0.strike - strike) < 0.01 }?.gex
+    }
+
+    private func levelTile(_ title: String, _ level: Double?, gex: Double?, tint: Color, scroll: String?, extra: String? = nil, valueText: String? = nil) -> some View {
+        Button { if let scroll { store.focus(scroll) } } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(Theme.sans(10, .bold)).tracking(0.6).foregroundStyle(tint)
+                Text(valueText ?? (level.map { Fmt.px($0, 0) } ?? "—"))
+                    .font(Theme.mono(22, .semibold)).foregroundStyle(Theme.text1).lineLimit(1).minimumScaleFactor(0.6)
+                if let level, let spot = store.displaySpot {
+                    let distance = "\(Fmt.sgn(level - spot)) from spot"
+                    let line = gex.map { "\(Fmt.money($0)) · \(distance)" } ?? (extra.map { "\($0) · \(distance)" } ?? distance)
+                    Text(line).font(Theme.sans(11)).foregroundStyle(Theme.text3).lineLimit(2)
+                } else if let extra {
+                    Text(extra).font(Theme.sans(11)).foregroundStyle(Theme.text3).lineLimit(2)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .card(14)
+        }
+        .buttonStyle(.plain)
     }
 
     private func levelRow(_ name: String, _ value: String, _ level: Double?, _ scroll: String?) -> some View {
@@ -275,8 +323,8 @@ struct LiveMapView: View {
             if let label = store.tick?.overnight?.label {
                 Text(label).font(Theme.sans(12)).foregroundStyle(Theme.amber)
             }
-            if store.positions.isFlat {
-                Text("flat").font(Theme.mono(14)).foregroundStyle(Theme.text2)
+            if store.positions.rows.filter({ IndexBook.contains($0.symbol) }).isEmpty {
+                Text("No open SPY, QQQ or IWM positions").font(Theme.sans(14)).foregroundStyle(Theme.text2)
             } else {
                 ForEach(store.positions.rows.filter { IndexBook.contains($0.symbol) }) { row in
                     HStack {

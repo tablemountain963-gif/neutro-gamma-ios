@@ -4,7 +4,7 @@ Reference stills: `mockups-v2/screenshots` in design-v2 (32 images, 440×956). C
 
 | Reference | Status | How it differs |
 |---|---|---|
-| 01 Live overnight SPY | differs | Header pills match. The hero is missing the full change line with the prior-close date, and key levels are a list rather than the 2×2 tiles. The dock is in the page column, not a floating glass capsule. |
+| 01 Live overnight SPY | matches | Hero has the ETF name, change line, session low and high, regime sentence, and the 2×2 key levels. The dock is the glass capsule in the bottom safe area. |
 | 02 Header at xxxLarge, Live | differs | There is no monogram fallback when the type size grows. The wordmark and both pills stay on one row. |
 | 03 Gamma Map SPY | differs | Key pills, sqrt bars, spot divider, and the touch column are there. The ladder does not switch between a Net gamma segment and a Delta-adjusted segment; both columns stay on screen. |
 | 04 Signals SPY | differs | Cards have the setup, reason, alignment, RVOL, and entry/stop/target. They are not the reference trio with an alignment meter and a reward-to-risk line. |
@@ -25,14 +25,14 @@ Reference stills: `mockups-v2/screenshots` in design-v2 (32 images, 440×956). C
 | 19 Loading | differs | The feed pill says Connecting. The screen does not draw the reference skeleton blocks. |
 | 20 Timeout | matches | The title, the 10-second explanation, the mono timeout line, and Try again match. |
 | 21 Error | differs | Offline uses the feed pill and a banner. The reference crimson "Can't reach Neutro" card is not a separate state. |
-| 22 Empty Live | differs | The empty line says the capture is missing. It does not use the reference "No capture yet for SPY" card. |
-| 23 Demo on Live | differs | The feed pill says Demo data and the banner says to turn it off in Settings. The hero has no separate Demo badge. |
+| 22 Empty Live | matches | The card says "No capture yet for SPY" and that the first capture lands at 9:30 AM ET. |
+| 23 Demo on Live | matches | The feed pill says Demo data, the banner names the index universe, and the hero carries a Demo badge. |
 | 24 After hours | matches | The market pill and the after-hours banner use the reference copy. |
-| 25 Live QQQ, demo badge | differs | QQQ is selectable and labeled as the Invesco ETF. The capture is not badged Demo on the hero itself. |
+| 25 Live QQQ, demo badge | matches | QQQ is labeled as the Invesco ETF and the hero shows the Demo badge while demo data is on. |
 | 26 Gamma at xxxLarge | differs | The ladder does not drop the DAG column or stack the key pills when the type size grows. |
 | 27 Context at xxxLarge | differs | Context scrolls, and the type does not follow the reference stacking rules. |
 | 28 Settings | differs | Sign-in, demo, mute, and haptics are in the sheet. The reference row layout and copy are tighter. |
-| 29 Live, scrolled to levels | differs | Levels, the price chart, the gamma profile, and positions are on the page. The 2×2 level tiles from the reference are not. |
+| 29 Live, scrolled to levels | matches | Key levels are the 2×2 tiles, with the gamma profile and positions below them. |
 | 30 Belief, scrolled | differs | Thesis kills and the landing numbers scroll with the page. The reference landing rail is not drawn. |
 | 31 Context, scrolled | differs | The tape line includes off-exchange share, average size, and VWAP. The reference splits those into tiles with the 20-day z-score. |
 | 32 Header at xxxLarge, Trades | differs | Same as 02: no monogram tier, so the header does not shrink the way the reference does. |
@@ -41,7 +41,7 @@ Reference stills: `mockups-v2/screenshots` in design-v2 (32 images, 440×956). C
 
 | Status | Shots |
 |---|---|
-| matches | 4 |
-| differs | 28 |
+| matches | 9 |
+| differs | 23 |
 
-4 of 32 reference shots match. The other 28 share the v2 palette, the single market pill, the single feed pill, and the 10-second timeout, and they still differ in layout, type scaling, or a section the reference draws and this build does not.
+9 of 32 reference shots match. The other 23 still differ in layout or a section the reference draws.
