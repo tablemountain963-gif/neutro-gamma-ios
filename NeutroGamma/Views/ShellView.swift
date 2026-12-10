@@ -68,14 +68,26 @@ struct RootView: View {
 
 struct StatusBar: View {
     @Environment(TerminalStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var compactHeader: Bool { typeSize >= .xxxLarge }
 
     var body: some View {
         HStack(spacing: 8) {
-            Text("NEUTRO")
-                .font(Theme.sans(14, .bold))
-                .tracking(2.4)
-                .foregroundStyle(Theme.goldPale)
-                .fixedSize()
+            if compactHeader {
+                Text("N")
+                    .font(Theme.sans(18, .bold))
+                    .foregroundStyle(NG2.goldInk)
+                    .frame(width: 30, height: 30)
+                    .background(NG2.brushed, in: Circle())
+                    .accessibilityIdentifier("wordmark-monogram")
+            } else {
+                Text("NEUTRO")
+                    .font(Theme.sans(14, .bold))
+                    .tracking(2.4)
+                    .foregroundStyle(Theme.goldPale)
+                    .fixedSize()
+            }
             Spacer(minLength: 8)
             marketPill
             feedPill
@@ -132,8 +144,10 @@ struct StatusBar: View {
         let dot = store.demoMode ? Theme.gold : (feedTitle == "Offline" ? Theme.crimson : (feedTitle == "Connecting" ? Theme.text3 : Theme.emerald))
         return HStack(spacing: 5) {
             Circle().fill(dot).frame(width: 7, height: 7)
-            Text(feedTitle).font(Theme.sans(12, .semibold)).foregroundStyle(Theme.text2).lineLimit(1).fixedSize()
-            if !feedAge.isEmpty && !store.demoMode {
+            if !compactHeader {
+                Text(feedTitle).font(Theme.sans(12, .semibold)).foregroundStyle(Theme.text2).lineLimit(1).fixedSize()
+            }
+            if !compactHeader && !feedAge.isEmpty && !store.demoMode {
                 Text(feedAge).font(Theme.mono(12)).foregroundStyle(Theme.text3).fixedSize()
             }
         }
@@ -448,7 +462,13 @@ struct FeedStatusCard: View {
                 Text("SPY, QQQ and IWM only. Turn it off in Settings.")
                     .font(Theme.sans(12)).foregroundStyle(Theme.text2)
             } else if store.tick == nil && store.cap == nil {
-                Text(store.banner ?? "Loading the live book…")
+                RoundedRectangle(cornerRadius: 16).fill(NG2.l1).frame(height: 120)
+                RoundedRectangle(cornerRadius: 14).fill(NG2.l1).frame(height: 72)
+                HStack {
+                    RoundedRectangle(cornerRadius: 14).fill(NG2.l1).frame(height: 88)
+                    RoundedRectangle(cornerRadius: 14).fill(NG2.l1).frame(height: 88)
+                }
+                Text(store.banner ?? "Connecting")
                     .font(Theme.sans(13, .semibold))
                     .foregroundStyle(store.banner == nil ? Theme.text2 : Theme.coral)
                 Button("Retry") { Task { await store.forceRefresh() } }

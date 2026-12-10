@@ -144,7 +144,20 @@ struct DeskResearch: View {
     var body: some View {
         let root = store.payload("research")
         let model = root?["model"]
+        let days = root?["days"]?.arrayValue?.compactMap(\.stringValue) ?? []
         VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("\(Int(root?["n_days"]?.doubleValue ?? 0)) sessions").font(Theme.sans(12, .semibold)).foregroundStyle(Theme.text2)
+                if let first = days.first, let last = days.last {
+                    Text("\(first) → \(last)").font(Theme.mono(12)).foregroundStyle(Theme.text3)
+                }
+                if let version = root?["version"]?.stringValue {
+                    Text(version).font(Theme.sans(12, .bold)).foregroundStyle(Theme.goldPale)
+                }
+            }
+            if root?["early_warning"]?.arrayValue?.first?["fdr10"]?.bool == false {
+                Text("Not significant").font(Theme.sans(11, .bold)).foregroundStyle(Theme.amber)
+            }
             HStack(alignment: .firstTextBaseline) {
                 Text(model?["oos_auc"]?.doubleValue.map { String(format: "AUC %.3f", $0) } ?? "AUC —")
                     .font(Theme.mono(28, .semibold)).foregroundStyle(Theme.goldPale)
@@ -236,6 +249,11 @@ struct DeskBelief: View {
             }
             if let thesis = belief?["thesis"] {
                 DeskCard(title: "THESIS") {
+                    HStack {
+                        Text(DeskWords.phrase(belief?["regime_top"]?.stringValue)).font(Theme.sans(18, .semibold)).foregroundStyle(Theme.text1)
+                        Text(belief?["regime_top_confirmed"]?.doubleValue != nil ? "Confirmed" : "Not confirmed yet")
+                            .font(Theme.sans(11, .bold)).foregroundStyle(Theme.goldPale)
+                    }
                     Text(thesis["stance"]?.stringValue ?? "—").font(Theme.sans(18, .semibold)).foregroundStyle(Theme.text1)
                     Text("Target \(Fmt.px(thesis["target"]?.doubleValue)) · \(thesis["regime"]?.stringValue ?? "")")
                         .font(Theme.mono(13)).foregroundStyle(Theme.goldPale)
@@ -248,6 +266,9 @@ struct DeskBelief: View {
                 DeskCard(title: "LANDING") {
                     let median = landing["landing"]?["median"]?.doubleValue
                     Text("Median \(Fmt.px(median))").font(Theme.mono(16, .semibold)).foregroundStyle(Theme.goldPale)
+                    LandingRail(spot: landing["spot"]?.doubleValue, median: median, band30: landing["range_30m"]?.arrayValue, band60: landing["range_60m"]?.arrayValue)
+                    Text("Gold is the likely close. The inner band is 30 minutes. The outer band is 60 minutes.")
+                        .font(Theme.sans(11)).foregroundStyle(Theme.text3)
                     if let band = landing["range_60m"]?.arrayValue, band.count >= 2 {
                         Text("60 min \(Fmt.px(band[0].doubleValue)) – \(Fmt.px(band[1].doubleValue))")
                             .font(Theme.mono(13)).foregroundStyle(Theme.text2)
@@ -256,6 +277,16 @@ struct DeskBelief: View {
                         Text("30 min \(Fmt.px(band[0].doubleValue)) – \(Fmt.px(band[1].doubleValue))")
                             .font(Theme.mono(13)).foregroundStyle(Theme.text3)
                     }
+                }
+            }
+            if let services = store.payload("t226_status") {
+                DeskCard(title: "SERVICES") {
+                    Text("Quote feed \(services["tradier"]?["mode"]?.stringValue ?? services["tradier"]?["level"]?.stringValue ?? "—")")
+                        .font(Theme.sans(13)).foregroundStyle(Theme.text1)
+                    Text("Reasoner \(services["llm"]?["provider"]?.stringValue ?? "—") · \(Fmt.money(services["llm"]?["spent_usd"]?.doubleValue))")
+                        .font(Theme.sans(13)).foregroundStyle(Theme.text2)
+                    Text("Flow budget \(Int(services["flow_budget"]?["calls_last_min"]?.doubleValue ?? 0)) of \(Int(services["flow_budget"]?["max_per_min"]?.doubleValue ?? 0)) / min")
+                        .font(Theme.sans(13)).foregroundStyle(Theme.text2)
                 }
             }
             if let steps = defense?["ladder"]?.arrayValue ?? defense?["ladder"]?["steps"]?.arrayValue, !steps.isEmpty {
@@ -326,7 +357,48 @@ struct DeskReview: View {
                     }
                 }
             }
+            if let landing = root?["review_hist"]?["landing"]?["all"] {
+                DeskCard(title: "REVIEW HISTORY") {
+                    Text("Landing band coverage \(landing["coverage_p10_p90"]?.doubleValue.map { String(format: "%.1f%%", $0 * 100) } ?? "—")")
+                        .font(Theme.sans(14)).foregroundStyle(Theme.text1)
+                    Text("Direction hit rate \(landing["dir_hit"]?.doubleValue.map { String(format: "%.1f%%", $0 * 100) } ?? "—")")
+                        .font(Theme.sans(14)).foregroundStyle(Theme.text1)
+                    Text("Brier \(landing["brier"]?.doubleValue.map { String(format: "%.3f", $0) } ?? "—")")
+                        .font(Theme.sans(14)).foregroundStyle(Theme.text1)
+                    Text("Review cost \(Fmt.money(root?["review_hist"]?["llm"]?["usd_booked"]?.doubleValue))")
+                        .font(Theme.sans(14)).foregroundStyle(Theme.text2)
+                }
+            }
         }
+    }
+}
+
+private struct LandingRail: View {
+    var spot: Double?
+    var median: Double?
+    var band30: [JSONValue]?
+    var band60: [JSONValue]?
+
+    var body: some View {
+        GeometryReader { geo in
+            let values = [spot, median].compactMap { $0 } + (band30 ?? []).compactMap(\.doubleValue) + (band60 ?? []).compactMap(\.doubleValue)
+            let lo = (values.min() ?? 0) - 1
+            let hi = (values.max() ?? 1) + 1
+            let span = max(hi - lo, 1)
+            let x: (Double) -> CGFloat = { geo.size.width * CGFloat(($0 - lo) / span) }
+            ZStack(alignment: .leading) {
+                if let band60, band60.count >= 2, let a = band60[0].doubleValue, let b = band60[1].doubleValue {
+                    Capsule().fill(Theme.text2.opacity(0.18)).frame(width: abs(x(b) - x(a)), height: 14).offset(x: min(x(a), x(b)))
+                }
+                if let band30, band30.count >= 2, let a = band30[0].doubleValue, let b = band30[1].doubleValue {
+                    Capsule().fill(Theme.text2.opacity(0.35)).frame(width: abs(x(b) - x(a)), height: 8).offset(x: min(x(a), x(b)))
+                }
+                if let median {
+                    Capsule().fill(Theme.gold.opacity(0.45)).frame(width: 18, height: 18).offset(x: x(median) - 9)
+                }
+            }
+        }
+        .frame(height: 22)
     }
 }
 
@@ -335,6 +407,12 @@ struct DeskBook: View {
     var body: some View {
         let root = store.payload("strategy_book")
         VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(root?["apply_live"]?.bool == true ? "Live" : "Shadow").font(Theme.sans(12, .bold)).foregroundStyle(Theme.goldPale)
+                Text("Forward \(root?["forward_sessions"]?.arrayValue?.count ?? 0)").font(Theme.sans(12)).foregroundStyle(Theme.text2)
+                Text("Ready \(root?["ready_for_review"]?.arrayValue?.count ?? 0)").font(Theme.sans(12)).foregroundStyle(Theme.text2)
+                Text(root?["seal"] != nil ? "Sealed" : "Open").font(Theme.sans(12)).foregroundStyle(Theme.text3)
+            }
             if root == nil {
                 EmptyDesk(title: "Strategy book", message: "The book is built after the close. It lists the rules for the next session.")
             }
@@ -415,12 +493,24 @@ struct DeskContext: View {
                             Text("Close  call \(Fmt.px(closing?["call_wall"]?.doubleValue, 0)) · put \(Fmt.px(closing?["put_wall"]?.doubleValue, 0)) · flip \(Fmt.px(closing?["flip"]?.doubleValue))")
                                 .font(Theme.mono(12)).foregroundStyle(Theme.text2)
                         }
+                        if let top = zone?["zones"]?.arrayValue?.first {
+                            let centre = top["etf"]?.arrayValue?.compactMap(\.doubleValue)
+                            Text("Rank \(Int(top["rank"]?.doubleValue ?? 1)) · \(DeskWords.phrase(top["kind"]?.stringValue)) · \(Fmt.money(top["notional"]?.doubleValue))")
+                                .font(Theme.sans(13, .semibold)).foregroundStyle(Theme.text1)
+                            if let centre, centre.count >= 2 {
+                                Text("Centre \(Fmt.px(centre[centre.count / 2]))").font(Theme.mono(12)).foregroundStyle(Theme.goldPale)
+                            }
+                        }
+                        if let same = implied?["is_0dte"]?.bool {
+                            Text(same ? "Expiry type: Same day" : "Expiry type: Next day").font(Theme.sans(12)).foregroundStyle(Theme.text2)
+                        }
                         if let off = tape?["off_exch_pct"]?.doubleValue {
-                            let z = tape?["z_off_exch_pct"]?.doubleValue
-                            Text(String(format: "Off-exchange share %.0f%%", off * 100) + (z.map { String(format: " · %+.2f sd vs 20-day", $0) } ?? ""))
-                                .font(Theme.sans(13)).foregroundStyle(Theme.text1)
-                            Text("Average trade size \(Fmt.compact(tape?["avg_size"]?.doubleValue, 0)) · VWAP \(Fmt.px(tape?["vwap"]?.doubleValue))")
-                                .font(Theme.sans(13)).foregroundStyle(Theme.text2)
+                            Text(String(format: "Off-exchange share %.1f%%", off * 100)).font(Theme.sans(13)).foregroundStyle(Theme.text1)
+                            if let z = tape?["z_off_exch_pct"]?.doubleValue {
+                                Text(String(format: "%+.2f sd vs 20-day", z)).font(Theme.mono(12)).foregroundStyle(Theme.text3)
+                            }
+                            Text("Average trade size \(Fmt.compact(tape?["avg_size"]?.doubleValue, 0))").font(Theme.sans(13)).foregroundStyle(Theme.text2)
+                            Text("VWAP \(Fmt.px(tape?["vwap"]?.doubleValue))").font(Theme.mono(13)).foregroundStyle(Theme.goldPale)
                         }
                         if zone == nil && implied == nil && closing == nil && tape == nil {
                             Text("No mapped levels yet for \(symbol).").font(Theme.sans(13)).foregroundStyle(Theme.text3)
@@ -436,7 +526,37 @@ struct DeskLearning: View {
     var body: some View {
         let score = store.payload("playbook")?["scorecard"]?["live"]
         let journal = store.payload("journal")
-        VStack(alignment: .leading, spacing: 10) {
+        let journalOverall = store.payload("journal")?["overall"]?.arrayValue?.first
+        let hit = journalOverall?["hit_rate"]?.doubleValue ?? score?["overall"]?.arrayValue?.first?["hit_rate"]?.doubleValue
+        return VStack(alignment: .leading, spacing: 10) {
+            if let hit {
+                HStack(spacing: 12) {
+                    ZStack {
+                        Circle().stroke(NG2.l3, lineWidth: 8)
+                        Circle().trim(from: 0, to: hit).stroke(Theme.gold, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                        Text(String(format: "%.0f%%", hit * 100)).font(Theme.mono(14, .bold)).foregroundStyle(Theme.goldPale)
+                    }
+                    .frame(width: 72, height: 72)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Idea hit rate").font(Theme.sans(14, .semibold)).foregroundStyle(Theme.text1)
+                        Text("\(Int(journalOverall?["wins"]?.doubleValue ?? 0)) wins of \(Int(journalOverall?["graded"]?.doubleValue ?? 0)) graded")
+                            .font(Theme.sans(12)).foregroundStyle(Theme.text2)
+                    }
+                }
+            }
+            if let rows = store.payload("journal")?["replay_score_by_type"]?.arrayValue, !rows.isEmpty {
+                DeskCard(title: "RIGHT DIRECTION AFTER 30 MIN") {
+                    ForEach(rows.prefix(4), id: \.selfID) { row in
+                        HStack {
+                            Text(DeskWords.phrase(row["key"]?.stringValue)).font(Theme.sans(13)).foregroundStyle(Theme.text1)
+                            Spacer()
+                            Text(row["dir_ok_30m"]?.doubleValue.map { String(format: "%.0f%%", $0 * 100) } ?? "—")
+                                .font(Theme.mono(13, .semibold)).foregroundStyle(Theme.goldPale)
+                        }
+                    }
+                }
+            }
             if let overall = score?["overall"]?.arrayValue?.first {
                 Text(overall["hit_rate"]?.doubleValue.map { String(format: "%.0f%%", $0 * 100) } ?? "—")
                     .font(Theme.mono(32, .semibold)).foregroundStyle(Theme.goldPale)

@@ -46,9 +46,11 @@ struct GammaMapView: View {
         }
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
+            let pills = HStack(spacing: 6) {
                 keyPill("SPOT", Fmt.px(store.displaySpot), id: "spot", tint: .white, subtitle: spotChange)
                 keyPill("FLIP", store.quotedFlip.primaryText, id: "flip", tint: Theme.text1, tag: store.quotedFlip.sourceTag)
                 if let call = store.ladder?.callWall {
@@ -57,6 +59,11 @@ struct GammaMapView: View {
                 if let king = store.ladder?.king {
                     keyPill("KING", "\(Fmt.px(king, 0)) KF", id: "k\(king)", tint: Theme.amber)
                 }
+            }
+            if typeSize >= .xxxLarge {
+                VStack(alignment: .leading, spacing: 6) { pills }
+            } else {
+                pills
             }
             HStack {
                 Button("Touch odds") { showTouch = true }
@@ -105,7 +112,11 @@ struct GammaMapView: View {
             }
             Text(store.distanceMode ? "Δ SPOT" : "STRIKE").frame(width: 52, alignment: .leading)
             Text("NET GEX · Δ").frame(maxWidth: .infinity, alignment: .leading)
-            Text("DAG · Δ").frame(width: 88, alignment: .trailing)
+            if typeSize >= .xxxLarge {
+                EmptyView()
+            } else {
+                Text("DAG · Δ").frame(width: 88, alignment: .trailing)
+            }
             Text("TOUCH").frame(width: 48, alignment: .trailing)
             if let em = store.emStraddle {
                 VStack(alignment: .trailing, spacing: 1) {

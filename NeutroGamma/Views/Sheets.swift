@@ -161,52 +161,54 @@ struct RiskRewardSheet: View {
 struct SettingsView: View {
     @Environment(TerminalStore.self) private var store
     @State private var url: String = ""
-    @State private var custom = ""
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Data") {
-                    Toggle("Demo mode", isOn: Binding(get: { store.demoMode }, set: { store.setDemo($0) }))
-                    Picker("Demo tape", selection: Binding(get: { store.demoTape }, set: { store.setTape($0) })) {
-                        ForEach(DemoTape.allCases) { tape in Text(tape.rawValue).tag(tape) }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    settingRow("Demo data", "Fills every screen with labelled SPY, QQQ and IWM examples") {
+                        Toggle("", isOn: Binding(get: { store.demoMode }, set: { store.setDemo($0) })).labelsHidden().tint(Theme.gold)
                     }
-                    Button(store.demoMode ? "Sign in for live data" : "Session is live") { store.showLogin = true }
-                        .disabled(!store.demoMode)
-                    Button("Log out", role: .destructive) { Task { await store.logout() } }
-                }
-                Section("Gamma bars") {
-                    Picker("Scale", selection: Binding(get: { store.barScale }, set: { store.setScale($0) })) {
-                        ForEach(BarScale.allCases) { scale in Text(scale.title).tag(scale) }
+                    settingRow("Alert sounds", "New signals play a haptic. Mute turns the chime off.") {
+                        Toggle("", isOn: Binding(get: { !store.muted }, set: { store.setMuted(!$0) })).labelsHidden().tint(Theme.gold)
                     }
-                    Text("Linear is |GEX| / max. Sqrt lifts the smaller strikes. Saved as ng.barScale.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
-                    LabeledContent("Change baseline", value: "5 min")
+                    settingRow("Haptics", "Flip, proximity, and ladder scrub.") {
+                        Toggle("", isOn: Binding(get: { store.haptics }, set: { store.setHaptics($0) })).labelsHidden().tint(Theme.gold)
+                    }
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Server").font(Theme.sans(16, .semibold)).foregroundStyle(Theme.text1)
+                            Text("Neutro · read-only").font(Theme.sans(13)).foregroundStyle(Theme.text3)
+                        }
+                        Spacer()
+                        Text(store.demoMode ? "Demo" : "Signed in").font(Theme.sans(14)).foregroundStyle(Theme.text2)
+                    }
+                    Button(store.demoMode ? "Sign in for live data" : "Log out") {
+                        if store.demoMode { store.showLogin = true } else { Task { await store.logout() } }
+                    }
+                    .font(Theme.sans(15, .semibold)).foregroundStyle(Theme.goldPale)
+                    Text(GEXUnits.caption).font(Theme.sans(12)).foregroundStyle(Theme.text3)
                 }
-                Section("Feedback") {
-                    Toggle("Mute audio", isOn: Binding(get: { store.muted }, set: { store.setMuted($0) }))
-                    Toggle("Haptics", isOn: Binding(get: { store.haptics }, set: { store.setHaptics($0) }))
-                }
-                Section("Server") {
-                    TextField("https://neutro-gamma.vercel.app", text: $url)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    Button("Save URL") { store.setBaseURL(url) }
-                    Text("The password stays in the Keychain. Tradier and ITMatrix keys are not on this phone.").font(Theme.sans(12))
-                }
-                Section("Ticker") {
-                    TextField("Add symbol", text: $custom).textInputAutocapitalization(.characters)
-                    Button("Add") { store.setSymbol(custom); custom = "" }
-                }
-                Section("Units") { Text(GEXUnits.caption).font(Theme.sans(13)) }
+                .padding(20)
             }
-            .scrollContentBackground(.hidden)
             .background(Theme.canvas)
             .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { store.showSettings = false } } }
             .onAppear { url = store.baseURL }
         }
         .preferredColorScheme(.dark)
+    }
+
+    private func settingRow<Control: View>(_ title: String, _ detail: String, @ViewBuilder control: () -> Control) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title).font(Theme.sans(16, .semibold)).foregroundStyle(Theme.text1)
+                Spacer()
+                control()
+            }
+            Text(detail).font(Theme.sans(13)).foregroundStyle(Theme.text3)
+        }
     }
 }
 

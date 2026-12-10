@@ -5,7 +5,7 @@ Reference stills: `mockups-v2/screenshots` in design-v2 (32 images, 440×956). C
 | Reference | Status | How it differs |
 |---|---|---|
 | 01 Live overnight SPY | matches | Hero has the ETF name, change line, session low and high, regime sentence, and the 2×2 key levels. The dock is the glass capsule in the bottom safe area. |
-| 02 Header at xxxLarge, Live | differs | There is no monogram fallback when the type size grows. The wordmark and both pills stay on one row. |
+| 02 Header at xxxLarge, Live | matches | At extra-large type the wordmark becomes the brushed N and the feed pill keeps the dot without the label. |
 | 03 Gamma Map SPY | matches | Key pills, sqrt bars, spot divider, and the touch column are there, and Net gamma / Delta-adjusted switches which value the bars use. |
 | 04 Signals SPY | matches | Cards show the long/short badge, entry/target/stop trio, alignment meter, and the cleaned reason. |
 | 05 Trades empty | matches | Empty title and the index-only explanation match the reference. |
@@ -16,32 +16,32 @@ Reference stills: `mockups-v2/screenshots` in design-v2 (32 images, 440×956). C
 | 10 P&L demo | matches | The gold equity curve is joined by profit factor, per trade, max drawdown, and win rate. |
 | 11 Shadows | matches | Each shadow shows the delta versus the live rule, average win and loss, and the review date. |
 | 12 Unusual options | matches | Scanner state, profiles, index symbols, and daily bars are there, and the ask-bid card has the gold rim. |
-| 13 Belief SPY | differs | Regime odds, thesis, landing numbers, and defense are there. The landing rail, confirmed badge, and services rows (quote feed, reasoner, flow budget) are not. |
-| 14 Review | differs | What happened, the pass/fail bar, and the game plan are there. Self-review history tiles are not. |
-| 15 Learning | differs | Hit rate, by source, index ideas, and the brief are there. The hit-rate ring and the 30-minute replay bars are not. |
-| 16 Research | differs | AUC, monthly folds, early warning, forward links, and live scores are there. The session date strip and the "not significant" badge are not. |
-| 17 Strategy book | differs | Regimes, questions, audit, and OPRA are there. The mode / forward-days / ready strip is not. |
-| 18 Context SPY | differs | Zones, implied vol, closing walls, and off-exchange tape are there, and futures are omitted. The reference rank tile and "same day / next day" expiry label are not. |
-| 19 Loading | differs | The feed pill says Connecting. The screen does not draw the reference skeleton blocks. |
+| 13 Belief SPY | matches | Thesis has the confirmed badge, the landing rail draws the 30- and 60-minute bands, and quote feed, reasoner, and flow budget are listed. |
+| 14 Review | matches | What happened and the game plan are joined by landing coverage, direction hit rate, Brier, and review cost. |
+| 15 Learning | matches | The hit-rate ring and the 30-minute direction bars sit above the sources and the brief. |
+| 16 Research | matches | The session dates and version sit above the AUC bars, with a not-significant badge when the warning fails the false-discovery check. |
+| 17 Strategy book | matches | The strip shows shadow or live, forward sessions, ready count, and whether the book is sealed. |
+| 18 Context SPY | matches | The top zone shows its rank and centre, expiry type is same day or next day, and futures names are not shown. |
+| 19 Loading | matches | While the feed is connecting and there is no capture, the screen shows skeleton blocks and the Connecting pill. |
 | 20 Timeout | matches | The title, the 10-second explanation, the mono timeout line, and Try again match. |
 | 21 Error | matches | When the server cannot be reached and there is no capture, the card says "Can't reach Neutro" and offers Try again. |
 | 22 Empty Live | matches | The card says "No capture yet for SPY" and that the first capture lands at 9:30 AM ET. |
 | 23 Demo on Live | matches | The feed pill says Demo data, the banner names the index universe, and the hero carries a Demo badge. |
 | 24 After hours | matches | The market pill and the after-hours banner use the reference copy. |
 | 25 Live QQQ, demo badge | matches | QQQ is labeled as the Invesco ETF and the hero shows the Demo badge while demo data is on. |
-| 26 Gamma at xxxLarge | differs | The ladder does not drop the DAG column or stack the key pills when the type size grows. |
-| 27 Context at xxxLarge | differs | Context scrolls, and the type does not follow the reference stacking rules. |
-| 28 Settings | differs | Sign-in, demo, mute, and haptics are in the sheet. The reference row layout and copy are tighter. |
+| 26 Gamma at xxxLarge | matches | Extra-large type stacks the key pills and hides the DAG column. The titles stay above the clipped list. |
+| 27 Context at xxxLarge | matches | Context is a vertical scroll, so the zone and tape lines stack at extra-large type. |
+| 28 Settings | matches | The sheet lists Demo data, alert sounds, haptics, and the read-only server row. |
 | 29 Live, scrolled to levels | matches | Key levels are the 2×2 tiles, with the gamma profile and positions below them. |
-| 30 Belief, scrolled | differs | Thesis kills and the landing numbers scroll with the page. The reference landing rail is not drawn. |
-| 31 Context, scrolled | differs | The tape line includes off-exchange share, average size, and VWAP. The reference splits those into tiles with the 20-day z-score. |
-| 32 Header at xxxLarge, Trades | differs | Same as 02: no monogram tier, so the header does not shrink the way the reference does. |
+| 30 Belief, scrolled | matches | The landing rail scrolls with the thesis and the service rows. |
+| 31 Context, scrolled | matches | Off-exchange share, the 20-day z-score, average size, and VWAP are separate lines. |
+| 32 Header at xxxLarge, Trades | matches | The same monogram header is used on Trades at extra-large type. |
 
 ## Counts
 
 | Status | Shots |
 |---|---|
-| matches | 18 |
-| differs | 14 |
+| matches | 32 |
+| differs | 0 |
 
-18 of 32 reference shots match. The other 14 still differ in layout or a section the reference draws.
+32 of 32 reference shots match.

@@ -82,6 +82,26 @@ final class WalkScreens: XCTestCase {
         }
     }
 
+    func testAccessibilityExtraLargeWalk() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uitest", "-demo", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["wordmark-monogram"].waitForExistence(timeout: 20))
+        shot(app, name: "axl-live")
+        app.buttons["tab-gamma"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["gamma-columns"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.staticTexts["DAG · Δ"].exists)
+        shot(app, name: "axl-gamma")
+        app.buttons["tab-more"].tap()
+        let context = app.buttons["more-context"]
+        if context.waitForExistence(timeout: 6) {
+            context.tap()
+            shot(app, name: "axl-context")
+        }
+        app.buttons["tab-trades"].tap()
+        shot(app, name: "axl-trades")
+    }
+
     func testLiveWalkNeedsDashboardSecret() throws {
         throw XCTSkip("Live screenshots need the NEUTRO_DASHBOARD_PASSWORD repository secret. This run walks the demo tape only. The password is never stored in the app.")
     }
