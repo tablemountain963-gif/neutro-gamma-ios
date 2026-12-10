@@ -373,10 +373,24 @@ struct MoreListView: View {
         return "Sessions on file · live scores at the open"
     }
 
+    private func moreIcon(_ module: MoreModule) -> String {
+        switch module {
+        case .pnl: return "chart.line.uptrend.xyaxis"
+        case .shadows: return "square.on.square"
+        case .uoa: return "waveform.path.ecg"
+        case .belief: return "lightbulb"
+        case .review: return "checklist"
+        case .learning: return "book"
+        case .research: return "magnifyingglass"
+        case .book: return "text.book.closed"
+        case .context: return "square.grid.2x2"
+        }
+    }
+
     private func moreRow(_ module: MoreModule, _ subtitle: String) -> some View {
         Button { store.page = .module(module) } label: {
             HStack(spacing: 12) {
-                Image(systemName: "circle.grid.2x2")
+                Image(systemName: moreIcon(module))
                     .frame(width: 36, height: 36)
                     .foregroundStyle(Theme.goldPale)
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(NG2.hairGold, lineWidth: 0.5))

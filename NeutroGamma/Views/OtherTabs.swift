@@ -213,9 +213,7 @@ struct TradesView: View {
                     Text("Open").font(Theme.sans(12, .bold)).foregroundStyle(Theme.text3)
                     if open.isEmpty { Text("No open index trades.").foregroundStyle(Theme.text2) }
                     ForEach(open) { row in
-                        Button { openFocus = row } label: {
-                            tradeRow(title: "\(row.symbol) \(row.option ?? "")", detail: DeskWords.phrase(row.setup), value: Fmt.money(row.upnlMid), up: (row.upnlMid ?? 0) >= 0)
-                        }.buttonStyle(.plain)
+                        Button { openFocus = row } label: { openCard(row) }.buttonStyle(.plain)
                     }
                     Text("Closed").font(Theme.sans(12, .bold)).foregroundStyle(Theme.text3).padding(.top, 8)
                     ForEach(closed) { row in
@@ -236,6 +234,27 @@ struct TradesView: View {
         .sheet(isPresented: Binding(get: { shareURL != nil }, set: { if !$0 { shareURL = nil } })) {
             if let shareURL { ShareSheet(url: shareURL) }
         }
+    }
+
+    private func openCard(_ row: OpenTradeRow) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(row.symbol).font(Theme.sans(13, .bold)).foregroundStyle(Theme.goldPale)
+                Text(row.option ?? "").font(Theme.mono(13)).foregroundStyle(Theme.text1)
+                Spacer()
+                Text(Fmt.money(row.upnlMid)).font(Theme.mono(15, .semibold)).foregroundStyle((row.upnlMid ?? 0) >= 0 ? Theme.teal : Theme.coral)
+            }
+            Text("Mark \(Fmt.px(row.markMid)) · Entry \(Fmt.px(row.entryMid)) · peak \(row.peakRet.map { Fmt.sgn($0 * 100) + "%" } ?? "—")")
+                .font(Theme.sans(12)).foregroundStyle(Theme.text2)
+            HStack {
+                Text("Stop \(Fmt.px(row.stop))").font(Theme.mono(12)).foregroundStyle(Theme.coral)
+                Spacer()
+                Text("Target \(Fmt.px(row.target))").font(Theme.mono(12)).foregroundStyle(Theme.teal)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .card(14)
     }
 
     private func filterMenu(_ title: String, _ options: [String], _ selection: Binding<String>) -> some View {
@@ -351,6 +370,16 @@ struct ModuleView: View {
         .refreshable { await store.forceRefresh() }
     }
 
+    private func quality(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(Theme.sans(11)).foregroundStyle(Theme.text3)
+            Text(value).font(Theme.mono(14, .semibold)).foregroundStyle(Theme.text1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .card(12)
+    }
+
     @ViewBuilder private var moduleBody: some View {
         switch module {
         case .shadows: DeskShadows()
@@ -374,6 +403,20 @@ struct ModuleView: View {
         let points = ordered.enumerated().map { index, row in PnLPoint(index: index, cum: ordered.prefix(index + 1).reduce(0) { $0 + one($1) }) }
         let total = ordered.reduce(0) { $0 + one($1) }
         let wins = ordered.filter { one($0) > 0 }.count
+        let losses = ordered.map(one).filter { $0 < 0 }
+        let winDollars = ordered.map(one).filter { $0 > 0 }.reduce(0, +)
+        let lossDollars = abs(losses.reduce(0, +))
+        let factor = lossDollars > 0 ? winDollars / lossDollars : nil
+        let per = ordered.isEmpty ? nil : total / Double(ordered.count)
+        let drawdown: Double = {
+            var peak = 0.0
+            var worst = 0.0
+            for point in points {
+                peak = max(peak, point.cum)
+                worst = min(worst, point.cum - peak)
+            }
+            return worst
+        }()
         return VStack(alignment: .leading, spacing: 8) {
             if closed.isEmpty {
                 Text("No graded SPY, QQQ or IWM trades yet").font(Theme.sans(16, .semibold)).foregroundStyle(Theme.text1)
@@ -382,6 +425,12 @@ struct ModuleView: View {
             if !closed.isEmpty {
                 Text(Fmt.money(total)).font(Theme.mono(32, .semibold)).foregroundStyle(total >= 0 ? Theme.teal : Theme.coral)
                 Text("\(wins) of \(ordered.count) green · one contract").font(Theme.sans(13)).foregroundStyle(Theme.text2)
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                    quality("Profit factor", factor.map { String(format: "%.2f", $0) } ?? "—")
+                    quality("Per trade", Fmt.money(per))
+                    quality("Max drawdown", Fmt.money(drawdown))
+                    quality("Win rate", ordered.isEmpty ? "—" : String(format: "%.0f%%", Double(wins) / Double(ordered.count) * 100))
+                }
                 ForEach(IndexBook.symbols, id: \.self) { symbol in
                     let rows = ordered.filter { $0.symbol == symbol }
                     if !rows.isEmpty {
