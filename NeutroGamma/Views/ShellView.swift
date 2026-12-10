@@ -194,6 +194,13 @@ struct TickerBar: View {
     }
 }
 
+enum DockMetrics {
+    static let barHeight: CGFloat = 62
+    static let bottomPadding: CGFloat = 4
+    /// Full height the floating dock occupies. Live Map insets by this so a tile cannot layout under the bar.
+    static var height: CGFloat { barHeight + bottomPadding }
+}
+
 struct GlassDock: View {
     @Environment(TerminalStore.self) private var store
     @State private var showMore = false
@@ -207,14 +214,14 @@ struct GlassDock: View {
             dock("square.grid.3x3.fill", "More", id: "tab-more", active: isMore) { store.page = .moreList }
         }
         .padding(.horizontal, 6)
-        .frame(height: 62)
+        .frame(height: DockMetrics.barHeight)
         .background {
             Capsule().fill(.ultraThinMaterial)
             Capsule().fill(Theme.card.opacity(0.55))
         }
         .overlay(Capsule().stroke(Color.white.opacity(0.10), lineWidth: 0.5))
         .padding(.horizontal, 14)
-        .padding(.bottom, 4)
+        .padding(.bottom, DockMetrics.bottomPadding)
         .sheet(isPresented: $showMore) { MoreGrid(dismiss: { showMore = false }) }
     }
 

@@ -30,6 +30,12 @@ struct LiveMapView: View {
             .accessibilityIdentifier("screen-live")
         }
         .clearsDock()
+        .contentMargins(.bottom, DockMetrics.height, for: .scrollContent)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear
+                .frame(height: DockMetrics.height)
+                .accessibilityHidden(true)
+        }
         .accessibilityIdentifier("live-scroll")
         .refreshable { await store.forceRefresh() }
         }
@@ -86,14 +92,14 @@ struct LiveMapView: View {
                 Spacer()
                 Text(store.captureLabel).font(Theme.mono(11)).foregroundStyle(Theme.text3).multilineTextAlignment(.trailing)
             }
-            Button(store.demoMode ? "Demo data" : "Live feed") {}
+            Text(store.demoMode ? "Demo data" : "Live feed")
                 .font(Theme.sans(11, .semibold))
                 .foregroundStyle(Theme.text2)
+                .accessibilityIdentifier("hero-feed-pill")
+                .accessibilityLabel(store.demoMode ? "Demo data" : "Live feed")
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
                 .background(NG2.l2, in: Capsule())
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("hero-feed-pill")
             Text(Fmt.px(store.displaySpot))
                 .font(Theme.mono(40, .semibold))
                 .foregroundStyle(Theme.text1)
