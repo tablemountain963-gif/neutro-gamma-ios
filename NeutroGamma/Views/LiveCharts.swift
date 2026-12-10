@@ -58,8 +58,10 @@ struct SessionPriceChart: View {
                     }
                 }
                 .frame(height: 220)
-                .accessibilityIdentifier("chart-price")
-                .accessibilityLabel(priceLabel)
+                Text(priceLabel)
+                    .font(Theme.mono(11))
+                    .foregroundStyle(Theme.text2)
+                    .accessibilityIdentifier("chart-price")
                 HStack {
                     Text(Fmt.etTime(candles.first?.t)).font(Theme.mono(10)).foregroundStyle(Theme.text3)
                     Spacer()
@@ -454,8 +456,9 @@ struct NetGexTimeline: View {
                     }
                 }
                 .frame(height: 160)
-                .accessibilityIdentifier("chart-timeline")
-                Text(timelineReadout).font(Theme.mono(11)).foregroundStyle(Theme.text2).lineLimit(2)
+                Text(timelineReadout)
+                    .font(Theme.mono(11)).foregroundStyle(Theme.text2).lineLimit(2)
+                    .accessibilityIdentifier("chart-timeline")
             } else {
                 Text("The intraday GEX path appears after the first two captures of the session.")
                     .font(Theme.sans(12)).foregroundStyle(Theme.text3)

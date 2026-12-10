@@ -34,13 +34,12 @@ final class WalkScreens: XCTestCase {
             }
             shot(app, name: tab)
             if tab == "tab-live" {
-                app.swipeUp()
+                let price = reveal(app, identifier: "chart-price")
                 shot(app, name: "tab-live-charts")
-                let price = app.descendants(matching: .any).matching(identifier: "chart-price").firstMatch
-                XCTAssertTrue(price.waitForExistence(timeout: 4))
                 XCTAssertTrue(price.label.contains("scaled from"), price.label)
                 XCTAssertFalse(price.label.contains("0.00"), price.label)
-                app.swipeUp()
+                XCTAssertTrue(price.label.contains("719"), price.label)
+                _ = reveal(app, identifier: "chart-timeline")
                 shot(app, name: "tab-live-path")
                 assertClearsDock(app, endID: "screen-end-live", dockID: "tab-live")
             }
@@ -244,6 +243,17 @@ final class WalkScreens: XCTestCase {
         }
         XCTAssertTrue(end.waitForExistence(timeout: 2), endID)
         XCTAssertLessThanOrEqual(end.frame.maxY, dock.frame.minY - 4, "\(endID) \(end.frame) sits under \(dock.frame)")
+    }
+
+    @discardableResult
+    private func reveal(_ app: XCUIApplication, identifier: String) -> XCUIElement {
+        let query = app.descendants(matching: .any).matching(identifier: identifier)
+        for _ in 0..<6 {
+            if let visible = query.allElementsBoundByIndex.first(where: \.isHittable) { return visible }
+            app.swipeUp()
+        }
+        XCTAssertTrue(query.firstMatch.waitForExistence(timeout: 4), identifier)
+        return query.firstMatch
     }
 
     private func shot(_ app: XCUIApplication, name: String) {
