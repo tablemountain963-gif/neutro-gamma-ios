@@ -168,30 +168,37 @@ struct GexByStrikeChart: View {
                         .goldChip(range == pct)
                 }
             }
-            if rows.isEmpty {
+            if plotted.isEmpty {
                 Text("No strikes in this window yet.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
             } else {
-                Chart(rows) { row in
-                    let value = useDA ? row.daValue : row.gexValue
-                    BarMark(x: .value("Gamma", value), y: .value("Strike", row.k))
-                        .foregroundStyle(value >= 0 ? Theme.teal.opacity(0.9) : Theme.coral.opacity(0.9))
+                Chart(plotted) { row in
+                    BarMark(x: .value("Gamma", row.shown), y: .value("Strike", row.k))
+                        .foregroundStyle(row.raw >= 0 ? Theme.teal.opacity(0.9) : Theme.coral.opacity(0.9))
+                        .annotation(position: .overlay, alignment: row.raw >= 0 ? .trailing : .leading) {
+                            if row.outlier {
+                                Text(Fmt.money(row.raw)).font(Theme.mono(9, .bold)).foregroundStyle(Theme.text1)
+                            }
+                        }
                 }
                 .chartYSelection(value: $strike)
                 .chartYAxis {
-                    AxisMarks(values: .automatic(desiredCount: 5)) { value in
+                    AxisMarks(position: .leading, values: strikeTicks) { value in
                         AxisValueLabel {
-                            if let k = value.as(Double.self) { Text(Fmt.px(k, 0)).font(Theme.mono(9)) }
+                            if let k = value.as(Double.self) { Text(Fmt.px(k, 0)).font(Theme.mono(10)) }
+                        }
+                        .foregroundStyle(Theme.text2)
+                    }
+                }
+                .chartXAxis {
+                    AxisMarks(values: .automatic(desiredCount: 3)) { value in
+                        AxisGridLine().foregroundStyle(Theme.hair)
+                        AxisValueLabel {
+                            if let number = value.as(Double.self) { Text(Fmt.money(number)).font(Theme.mono(9)) }
                         }
                         .foregroundStyle(Theme.text3)
                     }
                 }
-                .chartXAxis {
-                    AxisMarks(values: .automatic(desiredCount: 3)) { _ in
-                        AxisGridLine().foregroundStyle(Theme.hair)
-                        AxisValueLabel().font(Theme.mono(9)).foregroundStyle(Theme.text3)
-                    }
-                }
-                .frame(height: max(180, CGFloat(rows.count) * 11))
+                .frame(height: max(220, CGFloat(plotted.count) * 16))
                 .accessibilityIdentifier("chart-gex")
                 Text(profileReadout).font(Theme.mono(11)).foregroundStyle(Theme.text2)
             }
@@ -207,6 +214,29 @@ struct GexByStrikeChart: View {
         let lo = spot * (1 - Double(range) / 100)
         let hi = spot * (1 + Double(range) / 100)
         return chart.filter { $0.k >= lo && $0.k <= hi }.sorted { $0.k < $1.k }
+    }
+
+    private struct PlotBar: Identifiable {
+        let k: Double
+        let raw: Double
+        let shown: Double
+        let outlier: Bool
+        var id: Double { k }
+    }
+
+    private var plotted: [PlotBar] {
+        let raws = rows.map { useDA ? $0.daValue : $0.gexValue }
+        let magnitudes = raws.map(abs).sorted()
+        let anchor = magnitudes.isEmpty ? 1 : magnitudes[magnitudes.count / 2]
+        let cap = max(anchor * 6, 1)
+        return zip(rows, raws).map { row, raw in
+            PlotBar(k: row.k, raw: raw, shown: min(max(raw, -cap), cap), outlier: abs(raw) > cap * 1.02)
+        }
+    }
+
+    private var strikeTicks: [Double] {
+        let step = max(1, plotted.count / 6)
+        return stride(from: 0, to: plotted.count, by: step).map { plotted[$0].k }
     }
 
     private var profileReadout: String {
@@ -253,7 +283,7 @@ struct VolumeReadCard: View {
                     Text(cumLine(vol)).font(Theme.sans(12)).foregroundStyle(Theme.text3)
                 }
             } else {
-                Text("Volume read appears once the session bars are on the box.")
+                Text("Volume read appears once this session's bars are published.")
                     .font(Theme.sans(12)).foregroundStyle(Theme.text3)
             }
         }
@@ -376,18 +406,34 @@ struct NetGexTimeline: View {
                 }
             }
             if points.count > 1 {
+                let low = points.map(\.net).min() ?? 0
+                let high = points.map(\.net).max() ?? 0
+                let pad = max((high - low) * 0.2, abs(high) * 0.05, 1)
                 Chart(points) { point in
-                    AreaMark(x: .value("Time", point.date), y: .value("Net", point.net))
-                        .foregroundStyle((point.net >= 0 ? Theme.teal : Theme.coral).opacity(0.35))
+                    AreaMark(x: .value("Time", point.date), yStart: .value("Base", low - pad), yEnd: .value("Net", point.net))
+                        .foregroundStyle(Theme.coral.opacity(0.28))
                     LineMark(x: .value("Time", point.date), y: .value("Net", point.net))
-                        .foregroundStyle(point.net >= 0 ? Theme.teal : Theme.coral)
+                        .foregroundStyle(Theme.coral)
                 }
+                .chartYScale(domain: (low - pad)...(high + pad))
                 .chartXSelection(value: $scrub)
-                .chartXAxis(.hidden)
+                .chartXAxis {
+                    AxisMarks(values: .automatic(desiredCount: 3)) { value in
+                        AxisValueLabel {
+                            if let date = value.as(Date.self) {
+                                Text(Fmt.etTime(Int64(date.timeIntervalSince1970 * 1000))).font(Theme.mono(9))
+                            }
+                        }
+                        .foregroundStyle(Theme.text3)
+                    }
+                }
                 .chartYAxis {
-                    AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { _ in
+                    AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
                         AxisGridLine().foregroundStyle(Theme.hair)
-                        AxisValueLabel().font(Theme.mono(9)).foregroundStyle(Theme.text3)
+                        AxisValueLabel {
+                            if let number = value.as(Double.self) { Text(Fmt.compact(number)).font(Theme.mono(9)) }
+                        }
+                        .foregroundStyle(Theme.text3)
                     }
                 }
                 .frame(height: 160)
@@ -436,6 +482,7 @@ struct GammaKpiStrip: View {
             }
             .padding(.horizontal, 12)
         }
+        .frame(height: 96)
         .accessibilityIdentifier("gamma-kpis")
     }
 

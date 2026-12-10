@@ -118,9 +118,11 @@ struct GammaMapView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 2) {
+                    Color.clear.frame(height: 8)
                     ForEach(items) { item in
                         row(item).id(item.id)
                     }
+                    Color.clear.frame(height: 72)
                 }
                 .padding(.horizontal, 8)
                 .coordinateSpace(name: "ladder")

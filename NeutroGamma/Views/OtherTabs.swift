@@ -146,8 +146,8 @@ struct TradesView: View {
     var body: some View {
         let book = store.decodePayload(TradesOpenPayload.self, key: "trades_open")
         let history = store.decodePayload(TradesClosedPayload.self, key: "trades_closed")
-        let open = (book?.open ?? []).filter { IndexBook.contains($0.symbol) && !($0.option ?? "").contains("/") }
-        let closedAll = (history?.closed ?? []).filter { IndexBook.contains($0.symbol) && !($0.option ?? "").contains("/") }
+        let open = (book?.open ?? []).filter { IndexBook.contains($0.symbol) }
+        let closedAll = (history?.closed ?? []).filter { IndexBook.contains($0.symbol) }
         let days = ["ALL"] + Array(Array(Set(closedAll.compactMap(\.day))).sorted().reversed())
         let setups = ["ALL"] + Array(Set(closedAll.compactMap(\.setup))).sorted()
         let closed = closedAll.filter { row in
@@ -300,12 +300,11 @@ struct ModuleView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Button("More") { store.page = .moreList }
                     .font(Theme.sans(15, .semibold)).foregroundStyle(Theme.goldPale)
-                Text("Read-only")
-                    .font(Theme.sans(12, .semibold))
-                    .foregroundStyle(Theme.goldPale)
-                    .accessibilityIdentifier("screen-\(module.rawValue)")
                 FeedStatusCard()
-                Text(module.title).font(Theme.sans(28, .bold)).foregroundStyle(Theme.text1)
+                Text(module.title)
+                    .font(Theme.sans(28, .bold))
+                    .foregroundStyle(Theme.text1)
+                    .accessibilityIdentifier("screen-\(module.rawValue)")
                 moduleBody
                 if module == .shadows {
                     Text("Strategy changes stay on the desk. This app does not send orders.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
@@ -333,7 +332,7 @@ struct ModuleView: View {
 
     private var pnl: some View {
         let closed = (store.decodePayload(TradesClosedPayload.self, key: "trades_closed")?.closed ?? []).filter {
-            IndexBook.contains($0.symbol) && !($0.option ?? "").contains("/")
+            IndexBook.contains($0.symbol)
         }
         let ordered = closed.sorted { ($0.day ?? "") < ($1.day ?? "") }
         let one = { (row: ClosedTradeRow) in row.pnl1cMid ?? row.pnlMid ?? 0 }

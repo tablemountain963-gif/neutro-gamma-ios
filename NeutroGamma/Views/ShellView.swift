@@ -21,6 +21,8 @@ struct RootView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             GlassDock()
         }
         .background(Theme.canvas)
@@ -322,7 +324,7 @@ struct MoreListView: View {
 
     private var pnlLine: String {
         let rows = (store.decodePayload(TradesClosedPayload.self, key: "trades_closed")?.closed ?? []).filter {
-            IndexBook.contains($0.symbol) && !($0.option ?? "").contains("/")
+            IndexBook.contains($0.symbol)
         }
         guard !rows.isEmpty else { return "No graded index trades yet" }
         let net = rows.reduce(0) { $0 + ($1.pnl1cMid ?? $1.pnlMid ?? 0) }

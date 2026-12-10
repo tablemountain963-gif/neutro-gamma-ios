@@ -384,8 +384,7 @@ struct DeskContext: View {
                 let implied = root?["implied"]?[symbol]
                 let closing = root?["closing"]?[symbol]
                 let tape = root?["activity"]?[symbol]
-                if zone != nil || implied != nil || closing != nil || tape != nil {
-                    DeskCard(title: symbol) {
+                DeskCard(title: "\(symbol) · \(Desk.etfName(symbol))") {
                         if let session = zone?["session"]?.stringValue {
                             Text("Session \(session)").font(Theme.mono(12)).foregroundStyle(Theme.text3)
                         }
@@ -408,14 +407,16 @@ struct DeskContext: View {
                                 .font(Theme.mono(12)).foregroundStyle(Theme.text2)
                         }
                         if let off = tape?["off_exch_pct"]?.doubleValue {
-                            Text(String(format: "Off-exchange %.0f%% · avg size %.0f · VWAP %@", off * 100, tape?["avg_size"]?.doubleValue ?? 0, Fmt.px(tape?["vwap"]?.doubleValue)))
+                            let z = tape?["z_off_exch_pct"]?.doubleValue
+                            Text(String(format: "Off-exchange share %.0f%%", off * 100) + (z.map { String(format: " · %+.2f sd vs 20-day", $0) } ?? ""))
                                 .font(Theme.sans(13)).foregroundStyle(Theme.text1)
+                            Text("Average trade size \(Fmt.compact(tape?["avg_size"]?.doubleValue, 0)) · VWAP \(Fmt.px(tape?["vwap"]?.doubleValue))")
+                                .font(Theme.sans(13)).foregroundStyle(Theme.text2)
                         }
-                    }
+                        if zone == nil && implied == nil && closing == nil && tape == nil {
+                            Text("No mapped levels yet for \(symbol).").font(Theme.sans(13)).foregroundStyle(Theme.text3)
+                        }
                 }
-            }
-            if root?["zones"] == nil {
-                EmptyDesk(title: "Context", message: "No mapped levels yet. Futures ratios stay off this phone.")
             }
         }
     }
@@ -469,9 +470,14 @@ struct DeskLearning: View {
         return docs["brief"]?["md"]?.stringValue ?? docs["learning"]?.stringValue
     }
 
-    private func markdownText(_ raw: String) -> AttributedString {
-        let cleaned = DeskWords.clean(raw)
-        return (try? AttributedString(markdown: cleaned)) ?? AttributedString(cleaned)
+    private func markdownText(_ raw: String) -> String {
+        var text = DeskWords.clean(raw)
+        if let range = text.range(of: #"`[^`]*\.md`"#, options: .regularExpression) { text.removeSubrange(range) }
+        text = text.replacingOccurrences(of: #"\d{4}-\d{2}-\d{2}\.md"#, with: "", options: .regularExpression)
+        text = text.replacingOccurrences(of: "ET)Levels", with: "ET).\n\nLevels")
+        text = text.replacingOccurrences(of: "**", with: "")
+        text = text.replacingOccurrences(of: "`", with: "")
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
@@ -556,6 +562,15 @@ enum Desk {
         return value >= 0 ? Theme.teal : Theme.coral
     }
 
+    static func etfName(_ symbol: String) -> String {
+        switch symbol {
+        case "SPY": return "SPDR S&P 500 ETF"
+        case "QQQ": return "Invesco QQQ Trust"
+        case "IWM": return "iShares Russell 2000 ETF"
+        default: return "ETF"
+        }
+    }
+
     static func chip(_ text: String, tint: Color = Theme.text2) -> some View {
         Text(text).font(Theme.sans(11, .bold)).foregroundStyle(tint)
             .padding(.horizontal, 8).padding(.vertical, 4)
@@ -579,6 +594,12 @@ struct DeskCard<Content: View>: View {
 
 private extension JSONValue {
     var selfID: String {
-        stringValue ?? self["id"]?.stringValue ?? self["name"]?.stringValue ?? self["profile"]?.stringValue ?? self["key"]?.stringValue ?? self["symbol"]?.stringValue ?? self["sym"]?.stringValue ?? self["question"]?.stringValue ?? display()
+        if let text = stringValue { return text }
+        let keys = ["id", "name", "profile", "key", "symbol", "sym", "question", "et"]
+        for key in keys {
+            if let text = self[key]?.stringValue { return text }
+            if let number = self[key]?.doubleValue { return "\(key)-\(number)" }
+        }
+        return display()
     }
 }

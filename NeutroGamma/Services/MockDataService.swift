@@ -67,8 +67,9 @@ enum MockDataService {
         case .spec:
             let data = FixtureBook.data(named: "SYNTHETIC_scenario_spec_snapshot_SPY")
             let extras = decode(DemoExtras.self, data)
-            return DemoLoad(response: decode(TickResponse.self, data), raw: data, gmap: nil, bars: nil,
-                            sessionHigh: extras?.sessionHigh, sessionLow: extras?.sessionLow, dashboardPrior: extras?.priorClose,
+            let bars = storePayload(BarsPayload.self, file: "data_bars_SPY", key: "bars/SPY")
+            return DemoLoad(response: decode(TickResponse.self, data), raw: data, gmap: decode(GmapResponse.self, FixtureBook.data(named: "api_gmap_SPY")), bars: bars,
+                            sessionHigh: bars?.vol?.sessionHigh ?? extras?.sessionHigh, sessionLow: bars?.vol?.sessionLow ?? extras?.sessionLow, dashboardPrior: extras?.priorClose,
                             footnote: "The spec clock 9:25:16 PM is 21:15:16 ET. This file is the labelled synthetic overlay, not that overnight capture. Day change uses the dashboard prior 721.14.")
         case .dec8:
             let tick = FixtureBook.data(named: "api_tick_SPY_with_hist")
