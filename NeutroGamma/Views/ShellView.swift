@@ -339,7 +339,6 @@ struct MoreListView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("more-\(module.rawValue)")
-                    .simultaneousGesture(TapGesture().onEnded { store.page = .module(module) })
                     if index < rows.count - 1 { Divider().overlay(NG2.hair) }
                 }
             }

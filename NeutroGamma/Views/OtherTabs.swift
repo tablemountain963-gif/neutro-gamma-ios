@@ -171,6 +171,10 @@ struct ModuleView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Button("More") { store.page = .moreList }
                     .font(Theme.sans(15, .semibold)).foregroundStyle(Theme.goldPale)
+                Text("Read-only")
+                    .font(Theme.sans(12, .semibold))
+                    .foregroundStyle(Theme.goldPale)
+                    .accessibilityIdentifier("screen-\(module.rawValue)")
                 FeedStatusCard()
                 Text(module.title).font(Theme.sans(28, .bold)).foregroundStyle(Theme.text1)
                 moduleBody
@@ -181,7 +185,6 @@ struct ModuleView: View {
             .padding(16)
         }
         .clearsDock()
-        .accessibilityIdentifier("screen-\(module.rawValue)")
         .refreshable { await store.forceRefresh() }
     }
 
