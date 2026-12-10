@@ -103,3 +103,18 @@ extension View {
         contentMargins(.bottom, 140, for: .scrollContent)
     }
 }
+
+/// A one-point marker the UI test can measure against the tab bar, plus room so that marker clears the dock.
+struct ScreenTail: View {
+    var id: String
+    var body: some View {
+        VStack(spacing: 0) {
+            Color.clear
+                .frame(height: 1)
+                .accessibilityElement()
+                .accessibilityIdentifier(id)
+                .accessibilityLabel(id)
+            Color.clear.frame(height: 120)
+        }
+    }
+}

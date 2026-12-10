@@ -240,8 +240,7 @@ struct TradesView: View {
                     }
                 }
                 Text("Read-only. Marks come from Neutro's published book; nothing here places an order.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
-                Color.clear.frame(height: 1).accessibilityIdentifier("screen-end-trades")
-                Color.clear.frame(height: 120)
+                ScreenTail(id: "screen-end-trades")
             }
             .padding(14)
             .accessibilityIdentifier("screen-trades")
@@ -393,8 +392,7 @@ struct ModuleView: View {
                 if module == .shadows {
                     Text("Strategy changes stay on the desk. This app does not send orders.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
                 }
-                Color.clear.frame(height: 1).accessibilityIdentifier("screen-end-\(module.rawValue)")
-                Color.clear.frame(height: 120)
+                ScreenTail(id: "screen-end-\(module.rawValue)")
             }
             .padding(16)
         }

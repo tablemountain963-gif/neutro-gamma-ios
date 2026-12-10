@@ -23,8 +23,7 @@ struct LiveMapView: View {
                 NetGexTimeline()
                 positions
                 Text(GEXUnits.caption).font(Theme.sans(11)).foregroundStyle(Theme.text3)
-                Color.clear.frame(height: 1).accessibilityIdentifier("screen-end-live")
-                Color.clear.frame(height: 120)
+                ScreenTail(id: "screen-end-live")
                 }
             }
             .padding(14)
