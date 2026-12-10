@@ -21,6 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Parity gate
+        run: python3 scripts/check_parity.py
+
       - name: Select Xcode
         run: |
           set -euo pipefail

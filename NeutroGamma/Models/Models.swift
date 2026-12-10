@@ -265,6 +265,15 @@ public struct TimelinePoint: Codable, Equatable, Sendable {
     public let gexNear: Double?, daNear: Double?
     enum CodingKeys: String, CodingKey { case t, spot, net, flip, flipSrc = "flip_src", cw, pw, gexNear = "gex_near", daNear = "da_near" }
 }
+
+/// state.heat and the gamma-map heat: strikes × captures, values in $M. `gex[time][strike]`.
+public struct StrikeHeat: Codable, Equatable, Sendable {
+    public let strikes: [Double]
+    public let times: [Millis]
+    public let spot: [Double?]
+    public let gex: [[Double?]]
+    public let da: [[Double?]]?
+}
 public struct HeatColumn: Codable, Equatable, Sendable {
     public let t: Millis, spot: Double?
     public let col: [String: [Double]]            // strike -> [gex_M, da_M]
@@ -567,10 +576,11 @@ public struct ClosedTradeRow: Codable, Equatable, Sendable, Identifiable {
     public let id: Int, day: String?, symbol: String?, setup: String?, cat: String?, source: String?, option: String?
     public let opened: String?, closed: String?, tod: String?
     public let entryMid: Double?, pnlMid: Double?, pnlCons: Double?, retMid: Double?, retCons: Double?, reason: String?
-    public let pnl1cMid: Double?, pnl1cCons: Double?, tape: String?, exitBasis: String?
+    public let pnl1cMid: Double?, pnl1cCons: Double?, tape: String?, exitBasis: String?, estExitMid: Double?
     enum CodingKeys: String, CodingKey {
         case id, day, symbol, setup, cat, source, option, opened, closed, tod, entryMid = "entry_mid", pnlMid = "pnl_mid", pnlCons = "pnl_cons"
         case retMid = "ret_mid", retCons = "ret_cons", reason, pnl1cMid = "pnl_1c_mid", pnl1cCons = "pnl_1c_cons", tape, exitBasis = "exit_basis"
+        case estExitMid = "est_exit_mid"
     }
 }
 public struct TradesClosedPayload: Codable, Equatable, Sendable {
@@ -596,19 +606,26 @@ public struct TimeValue: Decodable, Equatable, Sendable {      // wire: [t, valu
 }
 public struct VolRead: Codable, Equatable, Sendable {
     public let sessionHigh: Double?, sessionLow: Double?, vwap: Double?, lastPx: Double?, cumV: Double?, nBars: Int?, interval: String?
-    enum CodingKeys: String, CodingKey { case sessionHigh = "session_high", sessionLow = "session_low", vwap, lastPx = "last_px", cumV = "cum_v", nBars = "n_bars", interval }
+    public let rvolCum: Double?, rvol5: Double?, dayType: String?, poc: Double?, hvn: [Double]?
+    enum CodingKeys: String, CodingKey {
+        case sessionHigh = "session_high", sessionLow = "session_low", vwap, lastPx = "last_px", cumV = "cum_v", nBars = "n_bars", interval
+        case rvolCum = "rvol_cum", rvol5, dayType = "day_type", poc, hvn
+    }
 }
 public struct BarsPayload: Decodable, Equatable, Sendable {    // store key "bars/SPY"
     public let symbol: String?, session: String?, interval: String?, source: String?, live: Bool?
     public let bars: [Bar], vwap: [TimeValue]?, vol: VolRead?
+    public let rvol: [TimeValue]?, baselineN: Int?
     public init(from decoder: Decoder) throws {
-        enum K: String, CodingKey { case symbol, session, interval, source, live, bars, vwap, vol }
+        enum K: String, CodingKey { case symbol, session, interval, source, live, bars, vwap, vol, rvol, baselineN = "baseline_n" }
         let c = try decoder.container(keyedBy: K.self)
         symbol = try c.decodeIfPresent(String.self, forKey: .symbol); session = try c.decodeIfPresent(String.self, forKey: .session)
         interval = try c.decodeIfPresent(String.self, forKey: .interval); source = try c.decodeIfPresent(String.self, forKey: .source)
         live = try c.decodeIfPresent(Bool.self, forKey: .live)
         bars = try c.decodeIfPresent([Bar].self, forKey: .bars) ?? []
         vwap = try c.decodeIfPresent([TimeValue].self, forKey: .vwap); vol = try c.decodeIfPresent(VolRead.self, forKey: .vol)
+        rvol = try c.decodeIfPresent([TimeValue].self, forKey: .rvol)
+        baselineN = try c.decodeIfPresent(Int.self, forKey: .baselineN)
     }
 }
 
@@ -640,12 +657,12 @@ public struct StatePayload: Codable, Equatable, Sendable {
     public let spot: Double?, engineSpot: EngineSpot?, priorCloseSpot: Double?, netGex: Double?, netDa: Double?
     public let serverNetGex: Double?, serverFlip: Double?, regime: String?, zeroGamma: Double?, zeroGammaAll: [Double]?, zeroGamma05dte: [Double]?
     public let levels: StateLevels?, impliedMove: ImpliedMove?, chart: [ChartRow]?, kingNode: KingNode?
-    public let timeline: [TimelinePoint]?, notes: [String]?
+    public let timeline: [TimelinePoint]?, heat: StrikeHeat?, notes: [String]?
     enum CodingKeys: String, CodingKey {
         case symbol, mode, session, refDay = "ref_day", computedAt = "computed_at", capturedAt = "captured_at", spot
         case engineSpot = "engine_spot", priorCloseSpot = "prior_close_spot", netGex = "net_gex", netDa = "net_da"
         case serverNetGex = "server_net_gex", serverFlip = "server_flip", regime, zeroGamma = "zero_gamma", zeroGammaAll = "zero_gamma_all", zeroGamma05dte = "zero_gamma_0_5dte"
-        case levels, impliedMove = "implied_move", chart, kingNode = "king_node", timeline, notes
+        case levels, impliedMove = "implied_move", chart, kingNode = "king_node", timeline, heat, notes
     }
 }
 

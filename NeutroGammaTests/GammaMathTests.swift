@@ -222,6 +222,18 @@ final class GammaMathTests: XCTestCase {
         }
     }
 
+    func testStateChartsDecode() throws {
+        let stateStore = try load(StoreResponse.self, "data_state_SPY")
+        let state = try XCTUnwrap(try stateStore.payload(StatePayload.self, key: "state/SPY"))
+        XCTAssertEqual(state.timeline?.count, 6)
+        XCTAssertEqual(state.heat?.times.count, 6)
+        XCTAssertEqual(state.heat?.gex.count, 6)
+        let barsStore = try load(StoreResponse.self, "data_bars_SPY")
+        let bars = try XCTUnwrap(try barsStore.payload(BarsPayload.self, key: "bars/SPY"))
+        XCTAssertGreaterThan(bars.bars.count, 2)
+        XCTAssertNotNil(bars.vol?.vwap)
+    }
+
     private func load<T: Decodable>(_ type: T.Type, _ name: String) throws -> T {
         let bundles = [Bundle(for: GammaMathTests.self), Bundle.main]
         for bundle in bundles {

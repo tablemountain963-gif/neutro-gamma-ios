@@ -54,11 +54,11 @@ struct SignalsView: View {
     var body: some View {
         let cards = signalCards
         return ScrollView {
-            if cards.isEmpty {
-                EmptyDesk(title: "No \(store.symbol) signals in this session", message: "The watcher runs 9:45 AM–3:30 PM ET. New setups appear here. Nothing here is an order.")
-                    .padding(16)
-            } else {
-                LazyVStack(spacing: 10) {
+            LazyVStack(spacing: 10) {
+                BiasLogCard()
+                if cards.isEmpty {
+                    EmptyDesk(title: "No \(store.symbol) signals in this session", message: "The watcher runs 9:45 AM–3:30 PM ET. New setups appear here. Nothing here is an order.")
+                } else {
                     ForEach(Array(cards.enumerated()), id: \.offset) { _, card in
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
@@ -67,7 +67,16 @@ struct SignalsView: View {
                                 Text(DeskWords.phrase(card["mode"]?.stringValue ?? card["type"]?.stringValue)).font(Theme.sans(11, .bold)).foregroundStyle(Theme.text3)
                             }
                             Text(DeskWords.signalTitle(card)).font(Theme.sans(16, .semibold)).foregroundStyle(Theme.text1)
+                            if let why = card["why"]?.stringValue, !why.isEmpty {
+                                Text(DeskWords.clean(why)).font(Theme.sans(13)).foregroundStyle(Theme.text2)
+                            }
                             HStack {
+                                Text(levelLine(card)).font(Theme.mono(12)).foregroundStyle(Theme.text2)
+                            }
+                            HStack {
+                                if let align = card["alignment"]?.doubleValue {
+                                    Text(String(format: "align %.0f%%", align * 100)).font(Theme.mono(12)).foregroundStyle(Theme.text2)
+                                }
                                 Text(card["confidence"].map { "conf \($0.display())" } ?? "").font(Theme.mono(12)).foregroundStyle(Theme.text2)
                                 if let plan = card["plan"]?.object?["dir"]?.display() {
                                     Text(plan).font(Theme.mono(12, .bold)).foregroundStyle(Theme.amber)
@@ -79,8 +88,8 @@ struct SignalsView: View {
                         .card(16)
                     }
                 }
-                .padding(14)
             }
+            .padding(14)
         }
         .clearsDock()
         .refreshable { await store.forceRefresh() }
@@ -99,10 +108,20 @@ struct SignalsView: View {
             return IndexBook.contains(symbol) && symbol?.uppercased() == store.symbol
         }
     }
+
+    private func levelLine(_ card: [String: JSONValue]) -> String {
+        let entry = card["entry"]?.doubleValue
+        let stop = card["stop"]?.doubleValue
+        let target = card["target"]?.doubleValue
+        return "Entry \(Fmt.px(entry)) · Stop \(Fmt.px(stop)) · Target \(Fmt.px(target))"
+    }
 }
 
 struct TradesView: View {
     @Environment(TerminalStore.self) private var store
+    @State private var openFocus: OpenTradeRow?
+    @State private var closedFocus: ClosedTradeRow?
+
     var body: some View {
         let book = store.decodePayload(TradesOpenPayload.self, key: "trades_open")
         let history = store.decodePayload(TradesClosedPayload.self, key: "trades_closed")
@@ -120,10 +139,16 @@ struct TradesView: View {
                 } else {
                     Text("Open").font(Theme.sans(12, .bold)).foregroundStyle(Theme.text3)
                     if open.isEmpty { Text("No open index trades.").foregroundStyle(Theme.text2) }
-                    ForEach(open) { row in tradeRow(title: "\(row.symbol) \(row.option ?? "")", detail: DeskWords.phrase(row.setup), value: Fmt.money(row.upnlMid), up: (row.upnlMid ?? 0) >= 0) }
+                    ForEach(open) { row in
+                        Button { openFocus = row } label: {
+                            tradeRow(title: "\(row.symbol) \(row.option ?? "")", detail: DeskWords.phrase(row.setup), value: Fmt.money(row.upnlMid), up: (row.upnlMid ?? 0) >= 0)
+                        }.buttonStyle(.plain)
+                    }
                     Text("Closed").font(Theme.sans(12, .bold)).foregroundStyle(Theme.text3).padding(.top, 8)
                     ForEach(closed) { row in
-                        tradeRow(title: "\(row.symbol ?? "") \(row.option ?? "")", detail: "\(row.day ?? "") · \(DeskWords.phrase(row.reason))", value: Fmt.money(row.pnlMid), up: (row.pnlMid ?? 0) >= 0)
+                        Button { closedFocus = row } label: {
+                            tradeRow(title: "\(row.symbol ?? "") \(row.option ?? "")", detail: "\(row.day ?? "") · \(DeskWords.phrase(row.reason))", value: Fmt.money(row.pnl1cMid ?? row.pnlMid), up: (row.pnl1cMid ?? row.pnlMid ?? 0) >= 0)
+                        }.buttonStyle(.plain)
                     }
                 }
                 Text("Read-only. Marks come from Neutro's published book; nothing here places an order.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
@@ -133,6 +158,57 @@ struct TradesView: View {
         }
         .clearsDock()
         .refreshable { await store.forceRefresh() }
+        .sheet(item: $openFocus) { row in tradeDetail(title: "\(row.symbol) \(row.option ?? "")", lines: openLines(row)) }
+        .sheet(item: $closedFocus) { row in tradeDetail(title: "\(row.symbol ?? "") \(row.option ?? "")", lines: closedLines(row)) }
+    }
+
+    private func openLines(_ row: OpenTradeRow) -> [(String, String)] {
+        [
+            ("Entry", Fmt.px(row.entryMid)),
+            ("Mark", Fmt.px(row.markMid)),
+            ("Peak return", row.peakRet.map { Fmt.sgn($0 * 100) + "%" } ?? "—"),
+            ("Stop", Fmt.px(row.stop)),
+            ("Target", Fmt.px(row.target)),
+            ("To stop", Fmt.sgn(row.toStop)),
+            ("To target", Fmt.sgn(row.toTarget)),
+            ("P&L", Fmt.money(row.upnlMid)),
+        ]
+    }
+
+    private func closedLines(_ row: ClosedTradeRow) -> [(String, String)] {
+        [
+            ("Opened", row.opened ?? "—"),
+            ("Closed", row.closed ?? "—"),
+            ("Entry", Fmt.px(row.entryMid)),
+            ("Exit", Fmt.px(row.estExitMid)),
+            ("Exit reason", DeskWords.phrase(row.reason).isEmpty ? "—" : DeskWords.phrase(row.reason)),
+            ("Basis", row.exitBasis ?? "—"),
+            ("1-contract P&L", Fmt.money(row.pnl1cMid ?? row.pnlMid)),
+            ("Return", row.retMid.map { Fmt.sgn($0 * 100) + "%" } ?? "—"),
+        ]
+    }
+
+    private func tradeDetail(title: String, lines: [(String, String)]) -> some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(lines, id: \.0) { line in
+                        HStack {
+                            Text(line.0).font(Theme.sans(13)).foregroundStyle(Theme.text3)
+                            Spacer()
+                            Text(line.1).font(Theme.mono(14, .semibold)).foregroundStyle(Theme.text1).multilineTextAlignment(.trailing)
+                        }
+                    }
+                    Text("Paper marks from Neutro. Nothing here places an order. Peak, MFE and MAE show when the book publishes them.")
+                        .font(Theme.sans(12)).foregroundStyle(Theme.text3).padding(.top, 8)
+                }
+                .padding(16)
+            }
+            .background(Theme.canvas)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents([.medium, .large])
     }
 
     private func humanSetup(_ raw: String?) -> String {

@@ -4,10 +4,12 @@ struct GammaMapView: View {
     @Environment(TerminalStore.self) private var store
     @State private var scrubStrike: Double?
     @State private var levelMenu: Double?
+    @State private var showTouch = false
 
     var body: some View {
         VStack(spacing: 0) {
             FeedStatusCard().padding(.horizontal, 12).padding(.top, 8)
+            GammaKpiStrip().padding(.top, 6)
             header
             columnHeader
             if store.ladder?.availability == .overnightMissingMap {
@@ -19,6 +21,7 @@ struct GammaMapView: View {
             }
             if store.replay.count > 1 { replayBar }
         }
+        .sheet(isPresented: $showTouch) { touchSheet }
         .confirmationDialog("Level", isPresented: Binding(get: { levelMenu != nil }, set: { if !$0 { levelMenu = nil } }), titleVisibility: .visible) {
             Button("Copy level summary") { store.copyLevelSummary() }
             Button("Risk / Reward") {
@@ -57,6 +60,9 @@ struct GammaMapView: View {
                 }
             }
             HStack {
+                Button("Touch odds") { showTouch = true }
+                    .font(Theme.sans(12, .semibold))
+                    .foregroundStyle(Theme.goldPale)
                 Spacer()
                 Text(store.captureLabel).font(Theme.mono(10)).foregroundStyle(Theme.text3)
             }
@@ -480,6 +486,46 @@ struct StrikeRowView: View {
         } else {
             Text("·").font(Theme.mono(11)).foregroundStyle(Theme.text3)
         }
+    }
+
+    private var touchSheet: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if let text = store.gmap?.ladder?.text, !text.isEmpty {
+                        Text("IF / THEN").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
+                        ForEach(text.split(separator: " · ").map(String.init), id: \.self) { line in
+                            Text(line).font(Theme.mono(13)).foregroundStyle(Theme.text1)
+                        }
+                    }
+                    if let gate = store.gmap?.gate, let strike = gate.k {
+                        Text("Gate \(Fmt.px(strike, 0)) is the first large node between price and the King.")
+                            .font(Theme.sans(12)).foregroundStyle(Theme.text2)
+                    }
+                    Text("TOUCH BY THE CLOSE").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3).padding(.top, 8)
+                    if store.gmap?.touch.isEmpty != false {
+                        Text("Touch odds publish with the gamma map.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
+                    }
+                    ForEach(Array((store.gmap?.touch ?? []).enumerated()), id: \.offset) { _, row in
+                        HStack {
+                            Text(row.name?.capitalized ?? "Level").font(Theme.sans(13, .semibold)).foregroundStyle(Theme.text1).frame(width: 72, alignment: .leading)
+                            Text(Fmt.px(row.level, 0)).font(Theme.mono(13)).foregroundStyle(Theme.text2)
+                            Spacer()
+                            Text(row.touch.map { "\((Int(($0 * 100).rounded())))% touch" } ?? "—").font(Theme.mono(12)).foregroundStyle(Theme.goldPale)
+                            Text(row.closeBeyond.map { "\((Int(($0 * 100).rounded())))% close" } ?? "").font(Theme.mono(12)).foregroundStyle(Theme.text3)
+                        }
+                    }
+                    Text("Touch is the chance price reaches the level by the close. Close is the chance it finishes beyond it. Display only.")
+                        .font(Theme.sans(12)).foregroundStyle(Theme.text3)
+                }
+                .padding(16)
+            }
+            .background(Theme.canvas)
+            .navigationTitle("Levels")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { showTouch = false } } }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 

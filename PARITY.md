@@ -13,20 +13,20 @@ Refresh on the web is SWR `useData(keys, rthMs, offMs)` against `GET /api/data?k
 | Live Map `/` hero | Spot, name, prior close, change, session high/low, sparkline | `GET /api/tick` `spots`, `prior_close`; `GET /api/data` `bars/SYM` | Live Map hero | partial |
 | Live Map regime | Net GEX, delta-adjusted GEX, playbook sentence | tick `cap.net_gex`, `cap.net_da`; `playbook` | Live Map regime card | partial |
 | Live Map key levels | Call wall, king, put wall, flip, expected move | `cap.levels`, `GET /api/gmap/SYM` `levels.flip`, `straddle`, `flip_src` | Live Map level rows | partial |
-| Live Map price chart | 1-minute price with level lines | `bars/SYM.bars`, walls, VWAP, EM | Sparkline only | missing |
-| Live Map gamma profile | Vertical GEX bars around spot | `state/SYM.chart` or `cap.chart` | Not drawn | missing |
-| Live Map heatmap | Strike by time GEX | `cap.heat`, `state/SYM` heat | Not drawn | missing |
-| Live Map GEX timeline | Net GEX over the session | `state/SYM.timeline`, `cap.tl` | Replay on Gamma Map only | missing |
-| Live Map volume read | RVOL and baseline | `bars/SYM.vol`, `rvol` | Not drawn | missing |
+| Live Map price chart | 1-minute price with level lines | `bars/SYM.bars`, walls, VWAP, EM | Candles, volume, VWAP, level rules, 1/5/15m, scrub | done |
+| Live Map gamma profile | Vertical GEX bars around spot | `state/SYM.chart` or `cap.chart` | GEX or DAG bars, ±1–4%, strike scrub | done |
+| Live Map heatmap | Strike by time GEX | `state/SYM.heat`, else tick `hist`, else gmap `heat` | Node strength canvas with spot path and a drag column | done |
+| Live Map GEX timeline | Net GEX over the session | `state/SYM.timeline` | Net GEX area, All/2h/1h/30m, scrub reads spot, flip, and walls | done |
+| Live Map volume read | RVOL and baseline | `bars/SYM.vol`, `rvol`, `baseline_n` | Day type, RVOL, VWAP side, POC, high-volume nodes, RVOL line | done |
 | Live Map open positions | Live marks from the tick | tick `trades`, `open_pnl` | Open-positions card, index only | partial |
 | Live Map overnight panel | Notes while `tick.overnight.on` | tick `overnight` | Session banner only | partial |
 | Live Map feed chip | Stale feed count | tick `feeds.stale_n` | Feed pill age and source | partial |
 | Gamma Map `/map` ladder | Strikes, GEX bars, touch, spot and flip dividers | `GET /api/gmap/SYM`, tick `cap`, `hist` | Gamma Map | partial |
 | Gamma Map controls | Raw vs delta-adjusted, range, baseline | gmap + hist snaps | ALL/KEY and distance ruler; sqrt bars | partial |
-| Gamma Map KPIs | IV, ATR, king drift, flip regime | gmap `iv`, `atr5`, `king_drift`, `flip_regime` | Not drawn | missing |
+| Gamma Map KPIs | IV, ATR, king drift, flip regime | gmap `iv`, `atr5`, `king_drift`, `flip_regime`, `em_1sd` | KPI strip, plus a touch-odds sheet | done |
 | Gamma Map replay | Scrub stored captures | tick `hist`, gmap `trail` | Replay slider; no king trail | partial |
 | Signals `/signals` and `/playbook` | Cards, alignment, entry/target/stop, reason | `playbook`, `signals`, `meta` 60s/300s | Cards for the selected symbol | partial |
-| Signals watch feed | Bias log | `playbook.live.bias_logs` | Not drawn | missing |
+| Signals watch feed | Bias log | `playbook.live.bias_logs` | Current bias and the session's changes, with the reason | done |
 | Trades `/trades` | Open and closed, filters, live marks, CSV | `trades_open`, `trades_closed` 30s/300s; tick `trades` | Empty until a real index trade; no filters or CSV | partial |
 | Shadows `/shadows` | Exit and entry shadows, by setup | `shadows` 60s/300s | Net and win count only | partial |
 | Shadows swap | Changes the live exit rule | `POST /api/strategy/swap` | Omitted on purpose (read-only) | done |
@@ -63,8 +63,8 @@ Refresh on the web is SWR `useData(keys, rthMs, offMs)` against `GET /api/data?k
 
 | Status | Rows |
 |---|---|
-| done | 4 |
+| done | 11 |
 | partial | 24 |
-| missing | 7 |
+| missing | 0 |
 
-7 of 35 surfaces are still missing. The parity gate that fails CI on a `missing` row is not armed on this increment, because arming it now would reject the build. It arms when that count is zero.
+0 of 35 surfaces are missing. `scripts/check_parity.py` fails the build if a row goes back to missing. Partial rows are the next increment.

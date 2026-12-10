@@ -36,6 +36,9 @@ struct RootView: View {
             }
         }
         .task(id: store.pollToken) { await store.pollLoop() }
+        .onChange(of: store.page) { _, _ in
+            Task { await store.pageChanged() }
+        }
         .onChange(of: scenePhase) { _, phase in
             store.foreground = phase == .active
             UIApplication.shared.isIdleTimerDisabled = phase == .active

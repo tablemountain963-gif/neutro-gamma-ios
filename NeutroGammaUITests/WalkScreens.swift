@@ -18,6 +18,15 @@ final class WalkScreens: XCTestCase {
             XCTAssertTrue(button.waitForExistence(timeout: 8))
             button.tap()
             shot(app, name: tab)
+            if tab == "tab-live" {
+                app.swipeUp()
+                shot(app, name: "tab-live-charts")
+                app.swipeUp()
+                shot(app, name: "tab-live-path")
+            }
+            if tab == "tab-signals" {
+                XCTAssertTrue(app.staticTexts["PLAYBOOK BIAS"].waitForExistence(timeout: 5))
+            }
         }
         XCTAssertTrue(app.staticTexts["Demo data"].waitForExistence(timeout: 5))
 

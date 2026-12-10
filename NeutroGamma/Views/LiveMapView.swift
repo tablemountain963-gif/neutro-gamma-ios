@@ -16,6 +16,11 @@ struct LiveMapView: View {
                 hero
                 bento
                 levels
+                SessionPriceChart()
+                GexByStrikeChart()
+                VolumeReadCard()
+                NodeHeatmap()
+                NetGexTimeline()
                 positions
                 Text(GEXUnits.caption).font(Theme.sans(11)).foregroundStyle(Theme.text3)
                 }

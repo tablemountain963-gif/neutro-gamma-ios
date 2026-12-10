@@ -104,6 +104,7 @@ final class TerminalStore {
     var hist: Hist?
     var gmap: GmapResponse?
     var bars: BarsPayload?
+    var symbolState: StatePayload?
     var leader: LeaderStatus?
     var summary: TickerSummary?
     var positions = OpenPositionsSummary(rows: [], totalPnl: nil, postedN: 0, postedPnl: nil)
@@ -242,6 +243,12 @@ final class TerminalStore {
         baseURL = trimmed
         UserDefaults.standard.set(trimmed, forKey: "baseURL")
         client = NetworkClient(config: NeutroConfig(baseURL: url))
+    }
+
+    func pageChanged() async {
+        guard !demoMode else { return }
+        if page.isGamma || page == .dock(.live) { await fetchGmap() }
+        await fetchStore()
     }
 
     func focus(_ id: String) {
@@ -581,6 +588,7 @@ final class TerminalStore {
         phase = SessionPhase.resolve(date: now, overnightOn: overnightOn)
         let spot = tick?.spots[symbol]?.p ?? cap?.spot
         let state = decodePayload(StatePayload.self, key: "state/\(symbol)") ?? (symbol == "SPY" ? decodePayload(StatePayload.self, key: "state/SPY") : nil)
+        symbolState = state
         summary = TickerSummary.make(symbol: symbol, cap: cap, state: state, bars: bars, liveSpot: spot)
         if sessionHigh == nil { sessionHigh = bars?.vol?.sessionHigh }
         if sessionLow == nil { sessionLow = bars?.vol?.sessionLow }
