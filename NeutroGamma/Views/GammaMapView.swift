@@ -126,7 +126,7 @@ struct GammaMapView: View {
                 .padding(.horizontal, 8)
                 .coordinateSpace(name: "ladder")
             }
-            .safeAreaInset(edge: .top, spacing: 14) {
+            .safeAreaInset(edge: .top, spacing: 22) {
                 columnHeader
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 6)

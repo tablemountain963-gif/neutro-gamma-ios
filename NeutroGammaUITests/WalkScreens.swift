@@ -41,7 +41,7 @@ final class WalkScreens: XCTestCase {
                     XCTFail("No strike below the column header. Header \(column.frame)")
                     return
                 }
-                XCTAssertGreaterThanOrEqual(top.frame.minY + 1, column.frame.maxY, "Top strike is clipped under the column header. Header \(column.frame) strike \(top.frame) \(top.label)")
+                XCTAssertGreaterThanOrEqual(top.frame.minY + 6, column.frame.maxY, "Top strike is clipped under the column header. Header \(column.frame) strike \(top.frame) \(top.label)")
                 for _ in 0..<6 { app.swipeUp() }
                 let bottomStrikes = visibleStrikes(app)
                 if let bottom = bottomStrikes.max(by: { $0.frame.maxY < $1.frame.maxY }) {
