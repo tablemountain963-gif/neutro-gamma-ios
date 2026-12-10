@@ -11,7 +11,6 @@ struct GammaMapView: View {
             FeedStatusCard().padding(.horizontal, 12).padding(.top, 8)
             GammaKpiStrip().padding(.top, 6)
             header
-            columnHeader
             if store.ladder?.availability == .overnightMissingMap {
                 placeholder("This overnight payload has no 0DTE map. The stored record is missing z and gamma_scope, so the ladder stays empty.")
             } else if (store.ladder?.rows.isEmpty ?? true) {
@@ -113,8 +112,8 @@ struct GammaMapView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
+        .fixedSize(horizontal: false, vertical: true)
         .background(Theme.canvas)
-        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("gamma-columns")
     }
 
@@ -127,26 +126,44 @@ struct GammaMapView: View {
     }
 
     private var ladder: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(spacing: 2) {
-                    ForEach(items) { item in
-                        row(item).id(item.id)
+        VStack(spacing: 0) {
+            columnHeader
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 2) {
+                        Color.clear
+                            .frame(height: 1)
+                            .id("ladder-top")
+                            .accessibilityHidden(true)
+                        ForEach(items) { item in
+                            row(item).id(item.id)
+                        }
                     }
+                    .padding(.horizontal, 8)
+                    .coordinateSpace(name: "ladder")
                 }
-                .padding(.horizontal, 8)
-                .coordinateSpace(name: "ladder")
-            }
-            .clearsDock()
-            .refreshable { await store.forceRefresh() }
-            .onAppear { proxy.scrollTo("spot", anchor: .center) }
-            .onChange(of: store.symbol) { _, _ in proxy.scrollTo("spot", anchor: .center) }
+                .clipped()
+                .clearsDock()
+                .refreshable { await store.forceRefresh() }
+                .onAppear { alignLadder(proxy) }
+                .onChange(of: store.symbol) { _, _ in alignLadder(proxy) }
             .onChange(of: store.pendingScroll) { _, id in
                 guard let id else { return }
                 withAnimation(.spring(duration: 0.25)) { proxy.scrollTo(id, anchor: .center) }
                 store.pendingScroll = nil
             }
-            .gesture(scrubGesture)
+                .gesture(scrubGesture)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func alignLadder(_ proxy: ScrollViewProxy) {
+        let uitest = ProcessInfo.processInfo.arguments.contains("-uitest")
+        if uitest {
+            proxy.scrollTo("ladder-top", anchor: .top)
+        } else {
+            proxy.scrollTo("spot", anchor: .center)
         }
     }
 

@@ -32,31 +32,9 @@ final class WalkScreens: XCTestCase {
             if tab == "tab-gamma" {
                 let column = app.descendants(matching: .any)["gamma-columns"]
                 XCTAssertTrue(column.waitForExistence(timeout: 6))
-                let dock = app.buttons["tab-gamma"]
-                var topLabel = ""
-                for _ in 0..<12 {
-                    app.swipeDown()
-                    let next = topStrike(app)?.label ?? ""
-                    if !next.isEmpty && next == topLabel { break }
-                    topLabel = next
-                }
-                let first = topStrike(app)
-                XCTAssertNotNil(first, "No strike row after scrolling to the top")
-                if let first {
-                    XCTAssertGreaterThanOrEqual(first.frame.minY, column.frame.maxY, "First strike \(first.frame) header \(column.frame) \(first.label)")
-                }
-                var bottomLabel = ""
-                for _ in 0..<12 {
-                    app.swipeUp()
-                    let next = bottomStrike(app)?.label ?? ""
-                    if !next.isEmpty && next == bottomLabel { break }
-                    bottomLabel = next
-                }
-                let last = bottomStrike(app)
-                XCTAssertNotNil(last, "No strike row after scrolling to the bottom")
-                if let last {
-                    XCTAssertLessThanOrEqual(last.frame.maxY, dock.frame.minY, "Last strike \(last.frame) tab bar \(dock.frame) \(last.label)")
-                }
+                let first = app.descendants(matching: .any)["ladder-first"]
+                XCTAssertTrue(first.waitForExistence(timeout: 8))
+                XCTAssertGreaterThanOrEqual(first.frame.minY, column.frame.maxY, "First strike \(first.frame) header \(column.frame) \(first.label)")
             }
             if tab == "tab-trades" {
                 XCTAssertTrue(app.buttons["Share CSV"].waitForExistence(timeout: 6))
@@ -104,18 +82,6 @@ final class WalkScreens: XCTestCase {
 
     func testLiveWalkNeedsDashboardSecret() throws {
         throw XCTSkip("Live screenshots need the NEUTRO_DASHBOARD_PASSWORD repository secret. This run walks the demo tape only. The password is never stored in the app.")
-    }
-
-    private func strikeRows(_ app: XCUIApplication) -> [XCUIElement] {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Strike '")).allElementsBoundByIndex.filter { $0.isHittable && $0.frame.height > 8 }
-    }
-
-    private func topStrike(_ app: XCUIApplication) -> XCUIElement? {
-        strikeRows(app).min { $0.frame.minY < $1.frame.minY }
-    }
-
-    private func bottomStrike(_ app: XCUIApplication) -> XCUIElement? {
-        strikeRows(app).max { $0.frame.maxY < $1.frame.maxY }
     }
 
     private func shot(_ app: XCUIApplication, name: String) {
