@@ -319,14 +319,15 @@ struct MoreListView: View {
             Text(title).font(Theme.sans(11, .bold)).tracking(1.2).foregroundStyle(Theme.goldPale)
             VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                    Button { store.page = .module(row.0) } label: {
+                    let module = row.0
+                    Button { store.page = .module(module) } label: {
                         HStack(spacing: 12) {
                             Image(systemName: "circle.grid.2x2")
                                 .frame(width: 36, height: 36)
                                 .foregroundStyle(Theme.goldPale)
                                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(NG2.hairGold, lineWidth: 0.5))
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(row.0 == .uoa ? "Unusual options" : (row.0 == .book ? "Strategy book" : row.0.title))
+                                Text(module == .uoa ? "Unusual options" : (module == .book ? "Strategy book" : module.title))
                                     .font(Theme.sans(16, .semibold)).foregroundStyle(Theme.text1)
                                 Text(row.1).font(Theme.sans(13)).foregroundStyle(Theme.text3).lineLimit(1)
                             }
@@ -337,7 +338,8 @@ struct MoreListView: View {
                         .padding(.vertical, 10)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityIdentifier("more-\(row.0.rawValue)")
+                    .accessibilityIdentifier("more-\(module.rawValue)")
+                    .simultaneousGesture(TapGesture().onEnded { store.page = .module(module) })
                     if index < rows.count - 1 { Divider().overlay(NG2.hair) }
                 }
             }

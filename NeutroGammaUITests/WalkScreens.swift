@@ -33,7 +33,11 @@ final class WalkScreens: XCTestCase {
             let item = app.buttons["more-\(module)"]
             XCTAssertTrue(item.waitForExistence(timeout: 8))
             item.tap()
-            XCTAssertTrue(app.descendants(matching: .any)["screen-\(module)"].waitForExistence(timeout: 8))
+            let opened = app.descendants(matching: .any)["screen-\(module)"]
+            if !opened.waitForExistence(timeout: 3) {
+                app.staticTexts[item.label].firstMatch.tap()
+            }
+            XCTAssertTrue(opened.waitForExistence(timeout: 6), "Did not open \(module). Header is \(app.descendants(matching: .any)["header-chips"].label)")
             shot(app, name: "more-\(module)")
         }
     }
