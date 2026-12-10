@@ -6,6 +6,7 @@ struct LiveMapView: View {
     @State private var scrub: Date?
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(spacing: 10) {
                 FeedStatusCard()
@@ -13,7 +14,7 @@ struct LiveMapView: View {
                 if store.displaySpot == nil && store.cap == nil {
                     EmptyFeed(kind: "Live Map")
                 } else {
-                hero
+                hero(proxy)
                 levels
                 spark
                 SessionPriceChart()
@@ -23,7 +24,7 @@ struct LiveMapView: View {
                 NetGexTimeline()
                 positions
                 Text(GEXUnits.caption).font(Theme.sans(11)).foregroundStyle(Theme.text3)
-                ScreenTail(id: "screen-end-live")
+                ScreenTail(id: "screen-end-live").id("screen-end-live")
                 }
             }
             .padding(14)
@@ -32,6 +33,12 @@ struct LiveMapView: View {
         .clearsDock()
         .accessibilityIdentifier("live-scroll")
         .refreshable { await store.forceRefresh() }
+        }
+    }
+
+    private func scrollLiveToEnd(_ proxy: ScrollViewProxy) {
+        guard ProcessInfo.processInfo.arguments.contains("-uitest") else { return }
+        proxy.scrollTo("screen-end-live", anchor: UnitPoint(x: 0.5, y: 0.35))
     }
 
     private var sessionBanner: some View {
@@ -59,7 +66,7 @@ struct LiveMapView: View {
         }
     }
 
-    private var hero: some View {
+    private func hero(_ proxy: ScrollViewProxy) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 1) {
@@ -75,6 +82,7 @@ struct LiveMapView: View {
                         }
                     }
                     Text(etfName).font(Theme.sans(12)).foregroundStyle(Theme.text3)
+                        .onTapGesture { scrollLiveToEnd(proxy) }
                 }
                 Spacer()
                 Text(store.captureLabel).font(Theme.mono(11)).foregroundStyle(Theme.text3).multilineTextAlignment(.trailing)

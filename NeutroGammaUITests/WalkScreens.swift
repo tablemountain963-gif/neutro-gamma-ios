@@ -241,7 +241,13 @@ final class WalkScreens: XCTestCase {
         let dock = app.buttons[dockID]
         let titleID = endID.replacingOccurrences(of: "screen-end-", with: "screen-")
         let title = app.descendants(matching: .any).matching(identifier: titleID).firstMatch
-        if title.waitForExistence(timeout: 2) { title.tap() }
+        if endID == "screen-end-live", app.staticTexts["SPDR S&P 500 ETF"].waitForExistence(timeout: 2) {
+            app.staticTexts["SPDR S&P 500 ETF"].tap()
+        } else if title.waitForExistence(timeout: 2) {
+            title.tap()
+        } else if endID == "screen-end-context", app.staticTexts["Context"].exists {
+            app.staticTexts["Context"].firstMatch.tap()
+        }
         var swipes = 0
         while swipes < 24 && (!end.exists || end.frame.maxY > dock.frame.minY - 4) {
             app.swipeUp(velocity: .fast)
