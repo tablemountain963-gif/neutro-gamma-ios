@@ -684,14 +684,16 @@ final class TerminalStore {
             ladder = LadderModel(rows: [], markers: GammaMarkers(spot: spot, flip: sourceFlip), callWall: nil, putWall: nil, king: nil, availability: availability)
             return
         }
-        let close = gmapMatches ? gmap?.closeMs : nil
-        let iv = gmapMatches ? gmap?.ivTouch : nil
+        let wall = millisNow()
+        let publishedClose = gmapMatches ? gmap?.closeMs : nil
+        let close = (publishedClose ?? 0) > wall ? publishedClose : MarketCalendar.nextCloseMillis()
+        let iv = gmapMatches ? (gmap?.ivTouch ?? gmap?.iv) : nil
         let em = gmapMatches ? emStraddle : nil
         let built = GammaStrikeRow.build(
             cap: sourceCap, spot: spot,
-            closeMs: close ?? (millisNow() + 3_600_000),
-            now: millisNow(),
-            iv: close == nil ? nil : iv,
+            closeMs: close,
+            now: wall,
+            iv: iv,
             em: em,
             rangePct: ladderRangePct,
             baseline: viewingHistory ? nil : baseline(),

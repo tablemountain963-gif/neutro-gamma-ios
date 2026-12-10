@@ -107,17 +107,27 @@ struct DeskUOA: View {
                     }
                 }
             }
-            if let days = root?["by_day"]?.arrayValue, days.count > 1 {
+            if let days = root?["by_day"]?.arrayValue, !days.isEmpty {
                 DeskCard(title: "DAILY MID") {
                     Chart {
                         ForEach(Array(days.suffix(24).enumerated()), id: \.offset) { item in
                             let net = item.element["mid"]?["net"]?.doubleValue ?? 0
-                            BarMark(x: .value("Day", item.offset), y: .value("Net", net))
+                            let label = item.element["day"]?.stringValue ?? "\(item.offset + 1)"
+                            BarMark(x: .value("Day", label), y: .value("Net", net))
                                 .foregroundStyle(net >= 0 ? Theme.teal : Theme.coral)
                         }
                     }
-                    .chartXAxis(.hidden)
-                    .frame(height: 120)
+                    .chartXAxis {
+                        AxisMarks { value in
+                            AxisValueLabel {
+                                if let day = value.as(String.self) {
+                                    Text(String(day.suffix(5))).font(Theme.mono(9))
+                                }
+                            }
+                        }
+                    }
+                    .frame(height: 140)
+                    .accessibilityLabel("Daily mid, \(days.count) sessions")
                 }
             }
         }
@@ -180,23 +190,33 @@ struct DeskResearch: View {
                 }
             }
             DeskCard(title: "EARLY WARNING") {
-                ForEach((root?["early_warning"]?.arrayValue ?? []).prefix(6), id: \.selfID) { row in
+                let warnings = uniqueRows(root?["early_warning"]?.arrayValue ?? []) { row in
+                    "\(row["type"]?.stringValue ?? "")|\(row["measure"]?.stringValue ?? "")"
+                }
+                ForEach(Array(warnings.prefix(6).enumerated()), id: \.offset) { _, row in
+                    let title = "\(DeskWords.phrase(row["type"]?.stringValue)) · \(DeskWords.phrase(row["measure"]?.stringValue))"
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(DeskWords.phrase(row["type"]?.stringValue)).font(Theme.sans(14, .semibold)).foregroundStyle(Theme.text1)
+                        Text(title).font(Theme.sans(14, .semibold)).foregroundStyle(Theme.text1)
                         Text("15m lift \(row["lift15"]?.doubleValue.map { String(format: "%.2f×", $0) } ?? "—") · lead \(row["lead15_med"]?.doubleValue.map { String(format: "%.0fm", $0) } ?? "—")")
                             .font(Theme.mono(12)).foregroundStyle(Theme.text2)
                     }
+                    .deskRow(title)
                 }
             }
             DeskCard(title: "FORWARD LINKS") {
-                let links = (root?["leadlag_forward"]?.arrayValue ?? []).filter { IndexBook.contains($0["sym"]?.stringValue) }.prefix(6)
+                let links = uniqueRows((root?["leadlag_forward"]?.arrayValue ?? []).filter { IndexBook.contains($0["sym"]?.stringValue) }) { row in
+                    "\(row["sym"]?.stringValue ?? "")|\(row["feat"]?.stringValue ?? "")|\(row["y"]?.stringValue ?? "")|\(row["h"]?.doubleValue ?? 0)"
+                }
                 if links.isEmpty { Text("No forward links in this file.").font(Theme.sans(13)).foregroundStyle(Theme.text2) }
-                ForEach(Array(links), id: \.selfID) { row in
+                ForEach(Array(links.prefix(6).enumerated()), id: \.offset) { _, row in
+                    let horizon = Int(row["h"]?.doubleValue ?? 0)
+                    let title = "\(row["sym"]?.stringValue ?? "") \(DeskWords.phrase(row["feat"]?.stringValue)) · \(DeskWords.human(row["y"]?.stringValue)) · \(horizon) bars"
                     HStack {
-                        Text("\(row["sym"]?.stringValue ?? "") \(row["feat"]?.stringValue ?? "")").font(Theme.sans(13)).foregroundStyle(Theme.text1)
+                        Text(title).font(Theme.sans(13)).foregroundStyle(Theme.text1)
                         Spacer()
                         Text(row["r"]?.doubleValue.map { String(format: "%+.3f", $0) } ?? "—").font(Theme.mono(13)).foregroundStyle(Theme.goldPale)
                     }
+                    .deskRow(title)
                 }
             }
             DeskCard(title: "LIVE SCORES") {
@@ -233,7 +253,7 @@ struct DeskBelief: View {
                     ForEach(rows, id: \.0) { name, value in
                         VStack(alignment: .leading, spacing: 3) {
                             HStack {
-                                Text(name).font(Theme.sans(13, .semibold)).foregroundStyle(name == top ? Theme.text1 : Theme.text2)
+                                Text(DeskWords.phrase(name)).font(Theme.sans(13, .semibold)).foregroundStyle(name == top ? Theme.text1 : Theme.text2)
                                 Spacer()
                                 Text(String(format: "%.0f%%", value * 100)).font(Theme.mono(12)).foregroundStyle(Theme.text2)
                             }
@@ -255,10 +275,13 @@ struct DeskBelief: View {
                             .font(Theme.sans(11, .bold)).foregroundStyle(Theme.goldPale)
                     }
                     Text(thesis["stance"]?.stringValue ?? "—").font(Theme.sans(18, .semibold)).foregroundStyle(Theme.text1)
-                    Text("Target \(Fmt.px(thesis["target"]?.doubleValue)) · \(thesis["regime"]?.stringValue ?? "")")
+                    Text("Target \(Fmt.px(thesis["target"]?.doubleValue)) · \(DeskWords.phrase(thesis["regime"]?.stringValue))")
                         .font(Theme.mono(13)).foregroundStyle(Theme.goldPale)
-                    ForEach(thesis["kill"]?.arrayValue ?? [], id: \.selfID) { kill in
-                        Text(kill["why"]?.stringValue ?? "").font(Theme.sans(13)).foregroundStyle(Theme.text2)
+                    let kills = uniqueRows(thesis["kill"]?.arrayValue ?? []) { $0["why"]?.stringValue ?? "" }
+                    ForEach(Array(kills.enumerated()), id: \.offset) { _, kill in
+                        let level = kill["level"]?.doubleValue
+                        let line = DeskWords.human(kill["why"]?.stringValue) + (level.map { " · \(Fmt.px($0))" } ?? "")
+                        Text(line).font(Theme.sans(13)).foregroundStyle(Theme.text2).deskRow(line)
                     }
                 }
             }
@@ -417,7 +440,10 @@ struct DeskBook: View {
                 EmptyDesk(title: "Strategy book", message: "The book is built after the close. It lists the rules for the next session.")
             }
             if let built = root?["built"]?.stringValue {
-                Text("Built \(built)").font(Theme.mono(12)).foregroundStyle(Theme.text3)
+                let regimes = root?["regimes"]?.object?.count ?? 0
+                let variants = Int(root?["rules"]?["max_variants_per_regime"]?.doubleValue ?? 0)
+                Text("Built \(Fmt.when(built)) · \(regimes) regimes · \(variants) variants each")
+                    .font(Theme.sans(13)).foregroundStyle(Theme.text2)
             }
             if let regimes = root?["regimes"]?.object {
                 DeskCard(title: "REGIMES") {
@@ -478,10 +504,20 @@ struct DeskContext: View {
                         if let ref = zone?["ref"]?.doubleValue {
                             Text("Reference \(Fmt.px(ref))").font(Theme.mono(16, .semibold)).foregroundStyle(Theme.text1)
                         }
-                        ForEach((zone?["zones"]?.arrayValue ?? []).prefix(4), id: \.selfID) { band in
+                        let bands = zone?["zones"]?.arrayValue ?? []
+                        let kinds = uniqueRows(bands) { $0["kind"]?.stringValue ?? "" }
+                        ForEach(Array(kinds.prefix(4).enumerated()), id: \.offset) { _, band in
+                            let kind = band["kind"]?.stringValue ?? ""
+                            let same = bands.filter { $0["kind"]?.stringValue == kind }
                             let etf = band["etf"]?.arrayValue?.compactMap(\.doubleValue) ?? []
-                            Text("\(DeskWords.phrase(band["kind"]?.stringValue)) \(etf.map { Fmt.px($0) }.joined(separator: " – "))")
-                                .font(Theme.mono(12)).foregroundStyle(Theme.text2)
+                            let line = "\(DeskWords.phrase(kind)) · rank \(Int(band["rank"]?.doubleValue ?? 1)) · \(etf.map { Fmt.px($0) }.joined(separator: " – "))"
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(line).font(Theme.mono(12)).foregroundStyle(Theme.text2)
+                                if same.count > 1 {
+                                    Text("\(same.count) bands, top rank shown").font(Theme.sans(11)).foregroundStyle(Theme.text3)
+                                }
+                            }
+                            .deskRow(line)
                         }
                         if let iv = implied?["atm_iv"]?.doubleValue {
                             Text(String(format: "ATM IV %.1f%% · %@", iv * 100, implied?["expiry"]?.stringValue ?? "")).font(Theme.sans(13)).foregroundStyle(Theme.text2)
@@ -495,7 +531,7 @@ struct DeskContext: View {
                         }
                         if let top = zone?["zones"]?.arrayValue?.first {
                             let centre = top["etf"]?.arrayValue?.compactMap(\.doubleValue)
-                            Text("Rank \(Int(top["rank"]?.doubleValue ?? 1)) · \(DeskWords.phrase(top["kind"]?.stringValue)) · \(Fmt.money(top["notional"]?.doubleValue))")
+                            Text("Notional \(Fmt.money(top["notional"]?.doubleValue))")
                                 .font(Theme.sans(13, .semibold)).foregroundStyle(Theme.text1)
                             if let centre, centre.count >= 2 {
                                 Text("Centre \(Fmt.px(centre[centre.count / 2]))").font(Theme.mono(12)).foregroundStyle(Theme.goldPale)
@@ -558,9 +594,11 @@ struct DeskLearning: View {
                 }
             }
             if let overall = score?["overall"]?.arrayValue?.first {
+                Text("Live scorecard").font(Theme.sans(12, .bold)).tracking(0.6).foregroundStyle(Theme.text3)
                 Text(overall["hit_rate"]?.doubleValue.map { String(format: "%.0f%%", $0 * 100) } ?? "—")
                     .font(Theme.mono(32, .semibold)).foregroundStyle(Theme.goldPale)
-                Text("\(Int(overall["wins"]?.doubleValue ?? 0)) of \(Int(overall["graded"]?.doubleValue ?? 0)) graded")
+                    .accessibilityLabel("Live scorecard \(overall["hit_rate"]?.doubleValue.map { String(format: "%.0f percent", $0 * 100) } ?? "")")
+                Text("\(Int(overall["wins"]?.doubleValue ?? 0)) of \(Int(overall["graded"]?.doubleValue ?? 0)) graded ideas")
                     .font(Theme.sans(13)).foregroundStyle(Theme.text2)
             }
             DeskCard(title: "BY SOURCE") {
@@ -578,7 +616,7 @@ struct DeskLearning: View {
                 if ideas.isEmpty { Text("No index ideas in the journal.").font(Theme.sans(13)).foregroundStyle(Theme.text2) }
                 ForEach(ideas.prefix(6), id: \.selfID) { idea in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(idea["symbol"]?.stringValue ?? "") · \(idea["direction"]?.stringValue ?? "")")
+                        Text("\(idea["symbol"]?.stringValue ?? "") · \(DeskWords.human(idea["direction"]?.stringValue))")
                             .font(Theme.sans(14, .semibold)).foregroundStyle(Theme.text1)
                         if let thesis = idea["thesis"]?.stringValue {
                             Text(DeskWords.clean(thesis)).font(Theme.sans(13)).foregroundStyle(Theme.text2).lineLimit(3)
@@ -610,44 +648,6 @@ struct DeskLearning: View {
     }
 }
 
-struct DeskMetaStrip: View {
-    @Environment(TerminalStore.self) private var store
-    var body: some View {
-        HStack(spacing: 10) {
-            Text(vixText).font(Theme.mono(11)).foregroundStyle(Theme.text2)
-            Text(leaderText).font(Theme.sans(11, .semibold)).foregroundStyle(leaderColor)
-            Spacer()
-            Text(feedText).font(Theme.sans(11)).foregroundStyle(Theme.text3).lineLimit(1)
-        }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 4)
-        .accessibilityIdentifier("leader-chip")
-    }
-
-    private var vixText: String {
-        guard let vix = store.tick?.vix?.p else { return "VIX —" }
-        return "VIX \(String(format: "%.2f", vix))"
-    }
-
-    private var leaderText: String {
-        if let error = store.leader?.error, !error.isEmpty { return "Leader unreachable" }
-        guard let name = store.leader?.leader, !name.isEmpty else { return "No leader" }
-        if name.lowercased().contains("oracle") || name.lowercased().contains("vm") { return "Leader VM" }
-        return "Leader \(name)"
-    }
-
-    private var leaderColor: Color {
-        if store.leader?.leader == nil { return Theme.coral }
-        let name = store.leader?.leader?.lowercased() ?? ""
-        if name.contains("box") { return Theme.amber }
-        return Theme.goldPale
-    }
-
-    private var feedText: String {
-        store.telemetry?.feedLabel ?? ""
-    }
-}
-
 struct ShareSheet: UIViewControllerRepresentable {
     var url: URL
     func makeUIViewController(context: Context) -> UIActivityViewController {
@@ -675,6 +675,19 @@ enum TradeCSV {
     private static func num(_ value: Double?) -> String {
         guard let value else { return "" }
         return String(format: "%.4f", value)
+    }
+}
+
+func uniqueRows(_ rows: [JSONValue], key: (JSONValue) -> String) -> [JSONValue] {
+    var seen = Set<String>()
+    return rows.filter { seen.insert(key($0)).inserted }
+}
+
+extension View {
+    func deskRow(_ label: String) -> some View {
+        accessibilityElement(children: .ignore)
+            .accessibilityIdentifier("desk-row")
+            .accessibilityLabel(label)
     }
 }
 

@@ -756,6 +756,18 @@ public enum Fmt {
         f.dateFormat = seconds ? "h:mm:ss a" : "h:mm a"
         return f.string(from: Date(timeIntervalSince1970: Double(ms) / 1000)) + " ET"
     }
+    /// ISO-8601 timestamp as a readable local date and time.
+    public static func when(_ iso: String?) -> String {
+        guard let iso, !iso.isEmpty else { return "—" }
+        let parser = ISO8601DateFormatter()
+        parser.formatOptions = [.withInternetDateTime]
+        guard let date = parser.date(from: iso) else { return iso }
+        let out = DateFormatter()
+        out.locale = Locale(identifier: "en_US")
+        out.dateStyle = .medium
+        out.timeStyle = .short
+        return out.string(from: date)
+    }
     /// fmt.ts:32 ago(): "12s ago" · "5m ago" · "3h ago" · "2d ago"
     public static func ago(_ ms: Millis?, now: Millis) -> String {
         guard let ms, ms != 0 else { return "" }
@@ -891,6 +903,26 @@ public enum MarketCalendar {
         if p.hm >= 400 && p.hm < 930 { return .pre }
         if p.hm > 1615 && p.hm <= 2000 { return .ah }
         return .closed
+    }
+
+    /// Next 4:00 PM ET close after `date`. Used when a fixture close is already in the past, so touch odds are not all zero.
+    public static func nextCloseMillis(after date: Date = Date()) -> Millis {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = ny
+        var day = date
+        for _ in 0..<10 {
+            let parts = etParts(day)
+            let open = parts.weekday != 1 && parts.weekday != 7 && !holidays.contains(parts.date)
+            var components = cal.dateComponents([.year, .month, .day], from: day)
+            components.hour = 16
+            components.minute = 0
+            components.second = 0
+            if open, let close = cal.date(from: components), close > date {
+                return Millis(close.timeIntervalSince1970 * 1000)
+            }
+            day = cal.date(byAdding: .day, value: 1, to: day) ?? day.addingTimeInterval(86400)
+        }
+        return Millis(date.addingTimeInterval(6 * 3600).timeIntervalSince1970 * 1000)
     }
 }
 extension MarketStatus {
@@ -1058,7 +1090,12 @@ public struct GammaStrikeRow: Equatable, Sendable, Identifiable {
     public let isNearestToSpot: Bool, isTopPositive: Bool, isTopNegative: Bool
     public var badgeText: String { badges.map(\.rawValue).joined() }
     public var strikeText: String { strike.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(strike)) : String(format: "%.1f", strike) }
-    public var touchText: String { touchProbability.map { "\(Int(($0 * 100).rounded()))%" } ?? "—" }
+    public var touchText: String {
+        guard let touchProbability else { return "—" }
+        let percent = Int((touchProbability * 100).rounded())
+        if percent <= 0 { return "<1%" }
+        return "\(percent)%"
+    }
 
     /// Port of the GammaLadder useMemo (GammaLadder.tsx:76-135) for the "Raw | Δ-adj" view.
     /// baseline: strike -> [raw, da] from hist.snaps (open/close/m5) or the app's own rolling ring.
@@ -1069,7 +1106,9 @@ public struct GammaStrikeRow: Equatable, Sendable, Identifiable {
         let lv = GammaMath.levelsOf(kv, spot: spot, win: 1.5 * emv)
         let g = Dictionary(uniqueKeysWithValues: cap.chart.map { ($0.k, $0.gex ?? $0.gex0 ?? 0) })
         let d = Dictionary(uniqueKeysWithValues: cap.chart.map { ($0.k, $0.da ?? $0.da0 ?? 0) })
-        let ks = cap.chart.map(\.k).filter { abs($0 / spot - 1) <= rangePct }.sorted(by: >)
+        let ks = cap.chart.map(\.k).filter { strike in
+            abs(strike / spot - 1) <= rangePct && (abs(g[strike] ?? 0) >= 0.5 || abs(d[strike] ?? 0) >= 0.5)
+        }.sorted(by: >)
         var tags: [Double: [StrikeBadge]] = [:]
         func tag(_ k: Double?, _ b: StrikeBadge) { if let k { tags[k, default: []].append(b) } }
         tag(lv.king, .king); tag(lv.ceiling, .ceiling); tag(lv.floor, .floor)

@@ -112,11 +112,7 @@ struct GammaMapView: View {
             }
             Text(store.distanceMode ? "Δ SPOT" : "STRIKE").frame(width: 52, alignment: .leading)
             Text("NET GEX · Δ").frame(maxWidth: .infinity, alignment: .leading)
-            if typeSize >= .xxxLarge {
-                EmptyView()
-            } else {
-                Text("DAG · Δ").frame(width: 88, alignment: .trailing)
-            }
+            Text("DAG · Δ").frame(width: 88, alignment: .trailing)
             Text("TOUCH").frame(width: 48, alignment: .trailing)
             if let em = store.emStraddle {
                 VStack(alignment: .trailing, spacing: 1) {
@@ -171,6 +167,7 @@ struct GammaMapView: View {
                 }
                 .clipped()
                 .clearsDock()
+                .accessibilityIdentifier("gamma-ladder")
                 .refreshable { await store.forceRefresh() }
                 .onAppear { alignLadder(proxy) }
                 .onChange(of: store.symbol) { _, _ in alignLadder(proxy) }
@@ -186,12 +183,7 @@ struct GammaMapView: View {
     }
 
     private func alignLadder(_ proxy: ScrollViewProxy) {
-        let uitest = ProcessInfo.processInfo.arguments.contains("-uitest")
-        if uitest {
-            proxy.scrollTo("ladder-top", anchor: .top)
-        } else {
-            proxy.scrollTo("spot", anchor: .center)
-        }
+        proxy.scrollTo("spot", anchor: .center)
     }
 
     private var replayKingLabel: String {
@@ -299,6 +291,8 @@ struct GammaMapView: View {
                     .padding(.leading, 6)
             }
             .frame(height: 24)
+            .accessibilityIdentifier("ladder-spot")
+            .accessibilityLabel("Spot \(Fmt.px(spot))")
         case .flip(let flip):
             ZStack(alignment: .leading) {
                 Rectangle().stroke(Theme.text3, style: StrokeStyle(lineWidth: 1, dash: [4, 4])).frame(height: 1)
@@ -331,7 +325,7 @@ struct GammaMapView: View {
             }
             .frame(height: 20)
         case .strike(let row):
-            StrikeRowView(row: row, maxAbs: maxAbs, scrubbed: scrubStrike == row.strike, edgeID: item.id == firstStrikeID ? "ladder-first" : item.id == lastStrikeID ? "ladder-last" : nil)
+            StrikeRowView(row: row, maxAbs: maxAbs, scrubbed: scrubStrike == row.strike, edgeID: item.id == firstStrikeID ? "ladder-first" : item.id == lastStrikeID ? "ladder-last" : nil, kingID: row.badges.contains(.king))
                 .onTapGesture {
                     guard !store.viewingHistory else { store.banner = "Replay: back to live to inspect a strike"; return }
                     scrubStrike = nil
@@ -489,6 +483,7 @@ struct StrikeRowView: View {
     var maxAbs: Double
     var scrubbed: Bool
     var edgeID: String? = nil
+    var kingID: Bool = false
 
     var body: some View {
         let gex = store.showDeltaAdjustedBars ? (row.da ?? 0) : (row.gex ?? 0)
@@ -531,7 +526,7 @@ struct StrikeRowView: View {
         .background(scrubbed ? Color.white.opacity(0.07) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
         .modifier(LevelCopyGesture(enabled: isKingFlag || isCallWall) { store.copyLevelSummary() })
         .accessibilityElement(children: .ignore)
-        .accessibilityIdentifier(edgeID ?? "strike-\(row.strikeText)")
+        .accessibilityIdentifier(kingID ? "ladder-king" : (edgeID ?? "strike-\(row.strikeText)"))
         .accessibilityLabel(accessibilityName)
     }
 
@@ -547,7 +542,7 @@ struct StrikeRowView: View {
 
     private var accessibilityName: String {
         let badge = StrikeCallout.title(isKing: isKingFlag, isPutWall: isPutWall, codes: row.badgeText) ?? row.badgeText
-        return "Strike \(row.strikeText) \(badge) net gex \(Fmt.cg(row.gex))"
+        return "Strike \(row.strikeText) \(badge) net \(Fmt.cg(row.gex)) dag \(Fmt.cg(row.da)) touch \(row.touchText)"
     }
 
     private var isKingFlag: Bool { row.badges.contains(.king) }

@@ -19,6 +19,13 @@ enum DeskWords {
         case "day_top": return "Day-top zone"
         case "vol_expanding": return "Expanding"
         case "trend_up": return "Trend up"
+        case "trend_volume", "trend volume": return "Trending volume"
+        case "da": return "Delta-adjusted"
+        case "raw": return "Raw"
+        case "any": return "Any"
+        case "d_net": return "Net change"
+        case "ret": return "Return"
+        case "rangevol": return "Range"
         case "cw_roll_down": return "Call wall rolls down"
         case "live_watch": return "Live watcher"
         case "stop": return "Stopped"
@@ -32,6 +39,16 @@ enum DeskWords {
         text.replacingOccurrences(of: "…[truncated for fixture]", with: "…")
             .replacingOccurrences(of: "[truncated for fixture]", with: "")
             .replacingOccurrences(of: "...[truncated for fixture]", with: "…")
+    }
+
+    static func human(_ raw: String?) -> String {
+        guard let raw, !raw.isEmpty else { return "" }
+        var text = raw.replacingOccurrences(of: "||", with: " · ")
+        text = text.replacingOccurrences(of: " | ", with: " · ")
+        text = text.replacingOccurrences(of: "trend_up", with: "trend up")
+        text = text.replacingOccurrences(of: "trend volume", with: "trending volume")
+        if text.contains("_") { return phrase(text) }
+        return text
     }
 
     static func signalTitle(_ card: [String: JSONValue]) -> String {
@@ -177,7 +194,7 @@ struct TradesView: View {
         let book = store.decodePayload(TradesOpenPayload.self, key: "trades_open")
         let history = store.decodePayload(TradesClosedPayload.self, key: "trades_closed")
         let open = (book?.open ?? []).filter { IndexBook.contains($0.symbol) }
-        let closedAll = (history?.closed ?? []).filter { IndexBook.contains($0.symbol) }
+        let closedAll = (history?.closed ?? []).filter { IndexBook.contains($0.symbol) && !($0.option ?? "").contains("/") }
         let days = ["ALL"] + Array(Array(Set(closedAll.compactMap(\.day))).sorted().reversed())
         let setups = ["ALL"] + Array(Set(closedAll.compactMap(\.setup))).sorted()
         let closed = closedAll.filter { row in
@@ -223,6 +240,8 @@ struct TradesView: View {
                     }
                 }
                 Text("Read-only. Marks come from Neutro's published book; nothing here places an order.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
+                Color.clear.frame(height: 1).accessibilityIdentifier("screen-end-trades")
+                Color.clear.frame(height: 120)
             }
             .padding(14)
             .accessibilityIdentifier("screen-trades")
@@ -244,7 +263,7 @@ struct TradesView: View {
                 Spacer()
                 Text(Fmt.money(row.upnlMid)).font(Theme.mono(15, .semibold)).foregroundStyle((row.upnlMid ?? 0) >= 0 ? Theme.teal : Theme.coral)
             }
-            Text("Mark \(Fmt.px(row.markMid)) · Entry \(Fmt.px(row.entryMid)) · peak \(row.peakRet.map { Fmt.sgn($0 * 100) + "%" } ?? "—")")
+            Text("Mark \(Fmt.px(row.markMid)) · Entry \(Fmt.px(row.entryMid)) · peak \(peakText(row))")
                 .font(Theme.sans(12)).foregroundStyle(Theme.text2)
             HStack {
                 Text("Stop \(Fmt.px(row.stop))").font(Theme.mono(12)).foregroundStyle(Theme.coral)
@@ -252,9 +271,20 @@ struct TradesView: View {
                 Text("Target \(Fmt.px(row.target))").font(Theme.mono(12)).foregroundStyle(Theme.teal)
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityIdentifier("open-trade")
+        .accessibilityLabel("\(row.symbol) \(row.option ?? "") spot \(Fmt.px(row.spot)) stop \(Fmt.px(row.stop)) target \(Fmt.px(row.target)) peak \(peakText(row))")
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .card(14)
+    }
+
+    private func peakText(_ row: OpenTradeRow) -> String {
+        if let peak = row.peakRet { return Fmt.sgn(peak * 100) + "%" }
+        guard let entry = row.entryMid, entry != 0, let mark = row.markMid else { return "—" }
+        let change = (mark - entry) / entry
+        let signed = (row.dir ?? 1) < 0 ? -change : change
+        return Fmt.sgn(signed * 100) + "%"
     }
 
     private func filterMenu(_ title: String, _ options: [String], _ selection: Binding<String>) -> some View {
@@ -363,6 +393,8 @@ struct ModuleView: View {
                 if module == .shadows {
                     Text("Strategy changes stay on the desk. This app does not send orders.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
                 }
+                Color.clear.frame(height: 1).accessibilityIdentifier("screen-end-\(module.rawValue)")
+                Color.clear.frame(height: 120)
             }
             .padding(16)
         }
@@ -396,7 +428,7 @@ struct ModuleView: View {
 
     private var pnl: some View {
         let closed = (store.decodePayload(TradesClosedPayload.self, key: "trades_closed")?.closed ?? []).filter {
-            IndexBook.contains($0.symbol)
+            IndexBook.contains($0.symbol) && !($0.option ?? "").contains("/")
         }
         let ordered = closed.sorted { ($0.day ?? "") < ($1.day ?? "") }
         let one = { (row: ClosedTradeRow) in row.pnl1cMid ?? row.pnlMid ?? 0 }

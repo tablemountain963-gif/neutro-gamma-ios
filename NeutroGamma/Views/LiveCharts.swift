@@ -50,6 +50,7 @@ struct SessionPriceChart: View {
                 }
                 .chartXSelection(value: $scrub)
                 .chartXAxis(.hidden)
+                .chartYScale(domain: priceDomain)
                 .chartYAxis {
                     AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { _ in
                         AxisGridLine().foregroundStyle(Theme.hair)
@@ -58,6 +59,7 @@ struct SessionPriceChart: View {
                 }
                 .frame(height: 220)
                 .accessibilityIdentifier("chart-price")
+                .accessibilityLabel(priceLabel)
                 HStack {
                     Text(Fmt.etTime(candles.first?.t)).font(Theme.mono(10)).foregroundStyle(Theme.text3)
                     Spacer()
@@ -111,6 +113,21 @@ struct SessionPriceChart: View {
         .chartYAxis(.hidden)
         .frame(height: 48)
         .accessibilityLabel("Volume")
+    }
+
+    private var priceDomain: ClosedRange<Double> {
+        let lows = candles.map(\.l)
+        let highs = candles.map(\.h)
+        let low = lows.min() ?? 0
+        let high = highs.max() ?? 1
+        let pad = max((high - low) * 0.08, 0.2)
+        return (low - pad)...(high + pad)
+    }
+
+    private var priceLabel: String {
+        let low = candles.map(\.l).min() ?? 0
+        let high = candles.map(\.h).max() ?? 0
+        return "Price scaled from \(Fmt.px(low)) to \(Fmt.px(high))"
     }
 
     private var candles: [Candle] {
@@ -476,13 +493,13 @@ struct GammaKpiStrip: View {
             HStack(spacing: 8) {
                 tile("REGIME", regimeValue, regimeNote)
                 tile("KING DRIFT", driftValue, driftNote)
-                tile("ATM IV", ivValue, store.gmap?.ivSrc ?? "Chain IV")
+                tile("ATM IV", ivValue, atmNote, id: "atm-iv-source")
                 tile("EM 1σ", emValue, straddleNote)
                 tile("ATR 5m", Fmt.px(store.gmap?.atr5), "Regular-hours 5-minute bars")
             }
             .padding(.horizontal, 12)
         }
-        .frame(height: 96)
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityIdentifier("gamma-kpis")
     }
 
@@ -508,6 +525,12 @@ struct GammaKpiStrip: View {
         return String(format: "%.1f%%", iv * 100)
     }
 
+    private var atmNote: String {
+        let source = store.gmap?.ivSrc ?? "Chain IV"
+        if source.contains("0DTE") { return "0DTE ATM chain IV" }
+        return source
+    }
+
     private var emValue: String {
         guard let em = store.gmap?.em1sd else { return "—" }
         return "±\(Fmt.px(em))"
@@ -518,15 +541,18 @@ struct GammaKpiStrip: View {
         return "Straddle ±\(Fmt.px(straddle))"
     }
 
-    private func tile(_ title: String, _ value: String, _ note: String) -> some View {
+    private func tile(_ title: String, _ value: String, _ note: String, id: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(Theme.sans(10, .bold)).tracking(0.6).foregroundStyle(Theme.text3)
             Text(value).font(Theme.mono(16, .semibold)).foregroundStyle(Theme.text1).lineLimit(1).minimumScaleFactor(0.7)
-            Text(note).font(Theme.sans(11)).foregroundStyle(Theme.text2).lineLimit(2)
+            Text(note).font(Theme.sans(11)).foregroundStyle(Theme.text2).lineLimit(3).fixedSize(horizontal: false, vertical: true)
         }
-        .frame(width: 148, alignment: .leading)
+        .frame(width: 168, alignment: .leading)
         .padding(10)
         .card(14)
+        .accessibilityElement(children: .ignore)
+        .accessibilityIdentifier(id ?? "kpi-\(title)")
+        .accessibilityLabel("\(title) \(value). \(note)")
     }
 }
 
@@ -536,17 +562,17 @@ struct BiasLogCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("PLAYBOOK BIAS").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
-            Text(current).font(Theme.sans(16, .semibold)).foregroundStyle(tone(current))
+            Text(DeskWords.human(current)).font(Theme.sans(16, .semibold)).foregroundStyle(tone(current))
             Text(items.isEmpty ? "The watcher logs a bias read from the open. Changes appear here with the reason." : "\(items.count) change\(items.count == 1 ? "" : "s") this session.")
                 .font(Theme.sans(12)).foregroundStyle(Theme.text3)
             ForEach(Array(items.prefix(8).enumerated()), id: \.offset) { _, item in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
                         Text(item["et"]?.stringValue ?? Fmt.etTime(item["t"]?.doubleValue.map { Int64($0) })).font(Theme.mono(11)).foregroundStyle(Theme.goldPale)
-                        Text(item["to"]?.stringValue ?? "—").font(Theme.sans(13, .semibold)).foregroundStyle(tone(item["to"]?.stringValue))
+                        Text(DeskWords.human(item["to"]?.stringValue)).font(Theme.sans(13, .semibold)).foregroundStyle(tone(item["to"]?.stringValue))
                     }
                     if let from = item["from"]?.stringValue, !from.isEmpty {
-                        Text("from \(from)").font(Theme.sans(12)).foregroundStyle(Theme.text3)
+                        Text("from \(DeskWords.human(from))").font(Theme.sans(12)).foregroundStyle(Theme.text3)
                     }
                     if let why = item["why"]?.stringValue, !why.isEmpty {
                         Text(DeskWords.clean(why)).font(Theme.sans(12)).foregroundStyle(Theme.text2)
@@ -566,7 +592,7 @@ struct BiasLogCard: View {
         return raw.sorted { ($0["t"]?.doubleValue ?? 0) > ($1["t"]?.doubleValue ?? 0) }
     }
 
-    private var current: String { items.first?["to"]?.stringValue ?? "No read yet" }
+    private var current: String { DeskWords.human(items.first?["to"]?.stringValue).isEmpty ? "No read yet" : DeskWords.human(items.first?["to"]?.stringValue) }
 
     private func tone(_ text: String?) -> Color {
         let value = (text ?? "").lowercased()

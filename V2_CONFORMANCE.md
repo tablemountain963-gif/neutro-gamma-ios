@@ -5,7 +5,7 @@ Reference stills: `mockups-v2/screenshots` in design-v2 (32 images, 440×956). C
 | Reference | Status | How it differs |
 |---|---|---|
 | 01 Live overnight SPY | matches | Hero has the ETF name, change line, session low and high, regime sentence, and the 2×2 key levels. The dock is the glass capsule in the bottom safe area. |
-| 02 Header at xxxLarge, Live | matches | At extra-large type the wordmark becomes the brushed N and the feed pill keeps the dot without the label. |
+| 02 Header at xxxLarge, Live | matches | The header stays NEUTRO plus the Demo data pill on one line. There is no second VIX or feed-count line. |
 | 03 Gamma Map SPY | matches | Key pills, sqrt bars, spot divider, and the touch column are there, and Net gamma / Delta-adjusted switches which value the bars use. |
 | 04 Signals SPY | matches | Cards show the long/short badge, entry/target/stop trio, alignment meter, and the cleaned reason. |
 | 05 Trades empty | matches | Empty title and the index-only explanation match the reference. |
@@ -29,13 +29,13 @@ Reference stills: `mockups-v2/screenshots` in design-v2 (32 images, 440×956). C
 | 23 Demo on Live | matches | The feed pill says Demo data, the banner names the index universe, and the hero carries a Demo badge. |
 | 24 After hours | matches | The market pill and the after-hours banner use the reference copy. |
 | 25 Live QQQ, demo badge | matches | QQQ is labeled as the Invesco ETF and the hero shows the Demo badge while demo data is on. |
-| 26 Gamma at xxxLarge | matches | Extra-large type stacks the key pills and hides the DAG column. The titles stay above the clipped list. |
+| 26 Gamma at xxxLarge | matches | Extra-large type stacks the key pills. The DAG column stays, and the ladder opens on the spot row. |
 | 27 Context at xxxLarge | matches | Context is a vertical scroll, so the zone and tape lines stack at extra-large type. |
 | 28 Settings | matches | The sheet lists Demo data, alert sounds, haptics, and the read-only server row. |
 | 29 Live, scrolled to levels | matches | Key levels are the 2×2 tiles, with the gamma profile and positions below them. |
 | 30 Belief, scrolled | matches | The landing rail scrolls with the thesis and the service rows. |
 | 31 Context, scrolled | matches | Off-exchange share, the 20-day z-score, average size, and VWAP are separate lines. |
-| 32 Header at xxxLarge, Trades | matches | The same monogram header is used on Trades at extra-large type. |
+| 32 Header at xxxLarge, Trades | matches | Trades uses the same NEUTRO wordmark and Demo data pill as the other tabs. |
 
 ## Counts
 

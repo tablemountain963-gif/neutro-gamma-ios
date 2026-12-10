@@ -8,7 +8,6 @@ struct RootView: View {
     var body: some View {
         VStack(spacing: 0) {
             StatusBar()
-            DeskMetaStrip()
             if store.page.showsSymbolPicker { TickerBar() }
             Group {
                 switch store.page {
@@ -70,23 +69,20 @@ struct StatusBar: View {
     @Environment(TerminalStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var compactHeader: Bool { typeSize >= .xxxLarge }
-
     var body: some View {
         HStack(spacing: 8) {
-            if compactHeader {
-                Text("N")
-                    .font(Theme.sans(18, .bold))
-                    .foregroundStyle(NG2.goldInk)
-                    .frame(width: 30, height: 30)
-                    .background(NG2.brushed, in: Circle())
-                    .accessibilityIdentifier("wordmark-monogram")
-            } else {
-                Text("NEUTRO")
-                    .font(Theme.sans(14, .bold))
-                    .tracking(2.4)
-                    .foregroundStyle(Theme.goldPale)
-                    .fixedSize()
+            Text("NEUTRO")
+                .font(Theme.sans(typeSize.isAccessibilitySize ? 13 : 14, .bold))
+                .tracking(typeSize.isAccessibilitySize ? 0.8 : 2.4)
+                .foregroundStyle(Theme.goldPale)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .accessibilityIdentifier("wordmark")
+            if let vix = store.tick?.vix?.p {
+                Text("VIX \(String(format: "%.2f", vix))")
+                    .font(Theme.mono(12, .semibold))
+                    .foregroundStyle(Theme.text2)
+                    .lineLimit(1)
             }
             Spacer(minLength: 8)
             marketPill
@@ -144,10 +140,8 @@ struct StatusBar: View {
         let dot = store.demoMode ? Theme.gold : (feedTitle == "Offline" ? Theme.crimson : (feedTitle == "Connecting" ? Theme.text3 : Theme.emerald))
         return HStack(spacing: 5) {
             Circle().fill(dot).frame(width: 7, height: 7)
-            if !compactHeader {
-                Text(feedTitle).font(Theme.sans(12, .semibold)).foregroundStyle(Theme.text2).lineLimit(1).fixedSize()
-            }
-            if !compactHeader && !feedAge.isEmpty && !store.demoMode {
+            Text(feedTitle).font(Theme.sans(12, .semibold)).foregroundStyle(Theme.text2).lineLimit(1).minimumScaleFactor(0.7)
+            if !feedAge.isEmpty && !store.demoMode {
                 Text(feedAge).font(Theme.mono(12)).foregroundStyle(Theme.text3).fixedSize()
             }
         }

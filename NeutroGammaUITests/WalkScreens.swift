@@ -12,17 +12,37 @@ final class WalkScreens: XCTestCase {
         XCTAssertEqual(Set(chips).count, chips.count, "Header repeated a pill: \(header.label)")
         XCTAssertTrue(header.label.contains("Demo data"))
         XCTAssertEqual(chips.filter { $0 == "After hours" || $0 == "Overnight" || $0 == "Open" || $0 == "Closed" || $0 == "Pre-market" }.count, 1)
+        XCTAssertTrue(app.staticTexts["NEUTRO"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["wordmark-monogram"].exists)
+        XCTAssertFalse(app.staticTexts["VIX —"].exists)
+        XCTAssertFalse(app.staticTexts["No leader"].exists)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'critical'")).firstMatch.exists)
 
         for tab in ["tab-live", "tab-gamma", "tab-signals", "tab-trades"] {
             let button = app.buttons[tab]
             XCTAssertTrue(button.waitForExistence(timeout: 8))
             button.tap()
+            if tab == "tab-live" {
+                assertLevelsClearTheDock(app)
+                let spark = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sparkline from'")).firstMatch
+                if spark.waitForExistence(timeout: 4) {
+                    XCTAssertFalse(spark.label.contains("0.00"), spark.label)
+                }
+            }
+            if tab == "tab-gamma" {
+                assertGammaCentred(app)
+            }
             shot(app, name: tab)
             if tab == "tab-live" {
                 app.swipeUp()
                 shot(app, name: "tab-live-charts")
+                let price = app.descendants(matching: .any).matching(identifier: "chart-price").firstMatch
+                XCTAssertTrue(price.waitForExistence(timeout: 4))
+                XCTAssertTrue(price.label.contains("scaled from"), price.label)
+                XCTAssertFalse(price.label.contains("0.00"), price.label)
                 app.swipeUp()
                 shot(app, name: "tab-live-path")
+                assertClearsDock(app, endID: "screen-end-live", dockID: "tab-live")
             }
             if tab == "tab-live" {
                 XCTAssertTrue(app.staticTexts["PRICE"].waitForExistence(timeout: 6))
@@ -30,6 +50,7 @@ final class WalkScreens: XCTestCase {
                 XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'the box'")).firstMatch.exists)
             }
             if tab == "tab-gamma" {
+                scrollLadderToTop(app)
                 let columns = app.descendants(matching: .any).matching(identifier: "gamma-columns")
                 XCTAssertTrue(columns.firstMatch.waitForExistence(timeout: 6))
                 let column = columns.allElementsBoundByIndex.max { $0.frame.height < $1.frame.height } ?? columns.firstMatch
@@ -37,10 +58,16 @@ final class WalkScreens: XCTestCase {
                 XCTAssertTrue(strikes.firstMatch.waitForExistence(timeout: 8))
                 let first = strikes.allElementsBoundByIndex.first { $0.isHittable } ?? strikes.firstMatch
                 XCTAssertGreaterThanOrEqual(first.frame.minY, column.frame.maxY, "First strike \(first.frame) header \(column.frame) \(first.label)")
+                XCTAssertTrue(app.staticTexts["DAG · Δ"].exists)
+                let atm = app.descendants(matching: .any).matching(identifier: "atm-iv-source").firstMatch
+                XCTAssertTrue(atm.label.contains("0DTE ATM chain IV"), atm.label)
             }
             if tab == "tab-trades" {
                 XCTAssertTrue(app.buttons["Share CSV"].waitForExistence(timeout: 6))
-                XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '723C' OR label CONTAINS '749C'")).firstMatch.exists)
+                XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '723C'")).firstMatch.exists)
+                XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' / '")).count, 0)
+                assertTradeLevels(app)
+                assertClearsDock(app, endID: "screen-end-trades", dockID: "tab-trades")
             }
             if tab == "tab-signals" {
                 XCTAssertTrue(app.staticTexts["PLAYBOOK BIAS"].waitForExistence(timeout: 5))
@@ -79,6 +106,8 @@ final class WalkScreens: XCTestCase {
                 XCTAssertLessThanOrEqual(title.frame.maxY, pageDock, "\(module) title sits under the tab bar")
             }
             shot(app, name: "more-\(module)")
+            assertNoAdjacentDuplicates(app)
+            assertClearsDock(app, endID: "screen-end-\(module)", dockID: "tab-more")
         }
     }
 
@@ -86,11 +115,13 @@ final class WalkScreens: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-uitest", "-demo", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
         app.launch()
-        XCTAssertTrue(app.descendants(matching: .any)["wordmark-monogram"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["NEUTRO"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Demo data"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["wordmark-monogram"].exists)
         shot(app, name: "axl-live")
         app.buttons["tab-gamma"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["gamma-columns"].waitForExistence(timeout: 8))
-        XCTAssertFalse(app.staticTexts["DAG · Δ"].exists)
+        XCTAssertTrue(app.staticTexts["DAG · Δ"].exists)
         shot(app, name: "axl-gamma")
         app.buttons["tab-more"].tap()
         let context = app.buttons["more-context"]
@@ -104,6 +135,115 @@ final class WalkScreens: XCTestCase {
 
     func testLiveWalkNeedsDashboardSecret() throws {
         throw XCTSkip("Live screenshots need the NEUTRO_DASHBOARD_PASSWORD repository secret. This run walks the demo tape only. The password is never stored in the app.")
+    }
+
+    private func assertLevelsClearTheDock(_ app: XCUIApplication) {
+        let dock = app.buttons["tab-live"]
+        for id in ["level-flip", "level-em"] {
+            let matches = app.descendants(matching: .any).matching(identifier: id)
+            XCTAssertTrue(matches.firstMatch.waitForExistence(timeout: 6), id)
+            let tile = matches.allElementsBoundByIndex.first { $0.isHittable } ?? matches.firstMatch
+            XCTAssertTrue(tile.isHittable, id)
+            XCTAssertLessThanOrEqual(tile.frame.maxY, dock.frame.minY - 4, "\(id) \(tile.frame) sits under \(dock.frame)")
+        }
+    }
+
+    private func assertGammaCentred(_ app: XCUIApplication) {
+        let matches = app.descendants(matching: .any).matching(identifier: "ladder-spot")
+        XCTAssertTrue(matches.firstMatch.waitForExistence(timeout: 8))
+        var shown = matches.firstMatch
+        for _ in 0..<20 {
+            if let hittable = matches.allElementsBoundByIndex.first(where: \.isHittable) {
+                shown = hittable
+                break
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        }
+        XCTAssertGreaterThan(shown.frame.midY, 180)
+        XCTAssertLessThan(shown.frame.midY, app.frame.height * 0.82)
+        let king = app.descendants(matching: .any).matching(identifier: "ladder-king").allElementsBoundByIndex.first { $0.isHittable }
+        XCTAssertNotNil(king, "King row is not on screen")
+        XCTAssertFalse(king?.label.contains("<1%") ?? true, king?.label ?? "")
+        let cells = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'strike-' OR identifier == 'ladder-king'"))
+        let visible = cells.allElementsBoundByIndex.filter(\.isHittable)
+        XCTAssertGreaterThan(visible.count, 2)
+        for cell in visible {
+            XCTAssertFalse(cell.label.contains("—"), cell.label)
+            XCTAssertFalse(cell.label.contains("touch 0"), cell.label)
+            XCTAssertFalse(cell.label.contains("net 0") && !cell.label.contains("net 0."), cell.label)
+            XCTAssertFalse(cell.label.contains("dag 0") && !cell.label.contains("dag 0."), cell.label)
+        }
+    }
+
+    private func scrollLadderToTop(_ app: XCUIApplication) {
+        let ladder = app.descendants(matching: .any).matching(identifier: "gamma-ladder").firstMatch
+        let strikes = app.descendants(matching: .any).matching(identifier: "ladder-first")
+        for _ in 0..<12 {
+            if let first = strikes.allElementsBoundByIndex.first(where: \.isHittable), first.frame.minY < app.frame.height * 0.7 {
+                return
+            }
+            if ladder.exists { ladder.swipeDown() } else { app.swipeDown() }
+        }
+    }
+
+    private func assertTradeLevels(_ app: XCUIApplication) {
+        let cards = app.descendants(matching: .any).matching(identifier: "open-trade").allElementsBoundByIndex
+        let labels = Array(Set(cards.map(\.label))).filter { $0.contains("stop ") }
+        XCTAssertGreaterThanOrEqual(labels.count, 3, cards.map(\.label).joined(separator: " | "))
+        var peaks = Set<String>()
+        var stops = Set<String>()
+        for label in labels {
+            let spot = value(in: label, after: "spot")
+            let stop = value(in: label, after: "stop")
+            let target = value(in: label, after: "target")
+            let peak = label.split(separator: " ").last.map(String.init) ?? ""
+            XCTAssertNotNil(spot)
+            XCTAssertNotNil(stop)
+            XCTAssertNotNil(target)
+            guard let spot, let stop, let target else { continue }
+            XCTAssertLessThanOrEqual(abs(stop - spot) / spot, 0.10, label)
+            XCTAssertLessThanOrEqual(abs(target - spot) / spot, 0.10, label)
+            XCTAssertLessThan(stop, spot, label)
+            XCTAssertGreaterThan(target, spot, label)
+            XCTAssertNotEqual(stop, target, label)
+            peaks.insert(peak)
+            stops.insert(String(stop))
+        }
+        XCTAssertEqual(peaks.count, labels.count, labels.joined(separator: " | "))
+        XCTAssertEqual(stops.count, labels.count, labels.joined(separator: " | "))
+        XCTAssertFalse(labels.contains { $0.contains("81.17") || $0.contains("150.54") || $0.contains("145.00") })
+    }
+
+    private func value(in label: String, after key: String) -> Double? {
+        guard let range = label.range(of: key + " ") else { return nil }
+        let token = label[range.upperBound...].split(separator: " ").first.map(String.init) ?? ""
+        return Double(token.replacingOccurrences(of: ",", with: ""))
+    }
+
+    private func assertNoAdjacentDuplicates(_ app: XCUIApplication) {
+        let rows = app.descendants(matching: .any).matching(identifier: "desk-row").allElementsBoundByIndex
+            .filter(\.isHittable)
+            .sorted { $0.frame.minY < $1.frame.minY }
+        var last = ""
+        var lastY = -1.0
+        for row in rows {
+            if abs(row.frame.minY - lastY) < 2 { continue }
+            XCTAssertNotEqual(row.label, last, "Adjacent duplicate row \(row.label)")
+            last = row.label
+            lastY = row.frame.minY
+        }
+    }
+
+    private func assertClearsDock(_ app: XCUIApplication, endID: String, dockID: String) {
+        let end = app.descendants(matching: .any).matching(identifier: endID).firstMatch
+        let dock = app.buttons[dockID]
+        var swipes = 0
+        while swipes < 8 && (!end.exists || end.frame.maxY > dock.frame.minY - 4) {
+            app.swipeUp()
+            swipes += 1
+        }
+        XCTAssertTrue(end.waitForExistence(timeout: 2), endID)
+        XCTAssertLessThanOrEqual(end.frame.maxY, dock.frame.minY - 4, "\(endID) \(end.frame) sits under \(dock.frame)")
     }
 
     private func shot(_ app: XCUIApplication, name: String) {

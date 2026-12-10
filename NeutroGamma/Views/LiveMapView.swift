@@ -15,6 +15,7 @@ struct LiveMapView: View {
                 } else {
                 hero
                 levels
+                spark
                 SessionPriceChart()
                 GexByStrikeChart()
                 VolumeReadCard()
@@ -22,6 +23,8 @@ struct LiveMapView: View {
                 NetGexTimeline()
                 positions
                 Text(GEXUnits.caption).font(Theme.sans(11)).foregroundStyle(Theme.text3)
+                Color.clear.frame(height: 1).accessibilityIdentifier("screen-end-live")
+                Color.clear.frame(height: 120)
                 }
             }
             .padding(14)
@@ -100,7 +103,6 @@ struct LiveMapView: View {
                 }
             }
             regime
-            spark
         }
         .padding(16)
         .card()
@@ -163,20 +165,26 @@ struct LiveMapView: View {
         let points = sparkPoints
         return VStack(alignment: .leading, spacing: 4) {
             if points.count > 1 {
+                let low = points.map(\.close).min() ?? 0
+                let high = points.map(\.close).max() ?? 1
+                let pad = max((high - low) * 0.12, 0.15)
                 Chart {
                     ForEach(points, id: \.t) { point in
+                        AreaMark(x: .value("Time", point.date), yStart: .value("Base", low - pad), yEnd: .value("Price", point.close))
+                            .interpolationMethod(.linear)
+                            .foregroundStyle(.linearGradient(colors: [(sessionUp ? Theme.teal : Theme.coral).opacity(0.22), .clear], startPoint: .top, endPoint: .bottom))
                         LineMark(x: .value("Time", point.date), y: .value("Price", point.close))
                             .interpolationMethod(.linear)
                             .foregroundStyle(sessionUp ? Theme.teal : Theme.coral)
-                        AreaMark(x: .value("Time", point.date), y: .value("Price", point.close))
-                            .interpolationMethod(.linear)
-                            .foregroundStyle(.linearGradient(colors: [(sessionUp ? Theme.teal : Theme.coral).opacity(0.28), .clear], startPoint: .top, endPoint: .bottom))
+                            .lineStyle(StrokeStyle(lineWidth: 1.6))
                     }
                 }
+                .chartYScale(domain: (low - pad)...(high + pad))
                 .chartXSelection(value: $scrub)
                 .chartXAxis(.hidden)
                 .chartYAxis(.hidden)
-                .frame(height: 112)
+                .frame(height: 72)
+                .accessibilityLabel("Sparkline from \(Fmt.px(low)) to \(Fmt.px(high))")
                 HStack {
                     Text(Fmt.etTime(points.first?.t)).font(Theme.mono(10)).foregroundStyle(Theme.text3)
                     Spacer()
@@ -256,8 +264,8 @@ struct LiveMapView: View {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                 levelTile("CALL WALL", store.ladder?.callWall, gex: gex(at: store.ladder?.callWall), tint: Theme.sky, scroll: store.ladder?.callWall.map { "k\($0)" })
                 levelTile(kingPutTitle, store.ladder?.king ?? store.ladder?.putWall, gex: gex(at: store.ladder?.king ?? store.ladder?.putWall), tint: Theme.crimson, scroll: (store.ladder?.king ?? store.ladder?.putWall).map { "k\($0)" })
-                levelTile("GAMMA FLIP", store.quotedFlip.primary, gex: nil, tint: Theme.goldPale, scroll: "flip", extra: store.quotedFlip.primary == nil ? "No flip in range" : store.quotedFlip.sourceTag)
-                levelTile("EXPECTED MOVE", nil, gex: nil, tint: Theme.gold, scroll: nil, extra: store.emStraddle == nil ? "Hidden until a fresh straddle" : nil, valueText: store.emStraddle.map { ExpectedMove.chip($0, example: store.emIsExample) } ?? "—")
+                levelTile("GAMMA FLIP", store.quotedFlip.primary, gex: nil, tint: Theme.goldPale, scroll: "flip", extra: store.quotedFlip.primary == nil ? "No flip in range" : store.quotedFlip.sourceTag, id: "level-flip")
+                levelTile("EXPECTED MOVE", nil, gex: nil, tint: Theme.gold, scroll: nil, extra: store.emStraddle == nil ? "Hidden until a fresh straddle" : nil, valueText: store.emStraddle.map { ExpectedMove.chip($0, example: store.emIsExample) } ?? "—", id: "level-em")
             }
             if store.quotedFlip.cumulative != nil {
                 Text("\(QuotedFlip.cumulativeLabel) \(store.quotedFlip.cumulativeText)")
@@ -276,7 +284,7 @@ struct LiveMapView: View {
         return store.ladder?.rows.first { abs($0.strike - strike) < 0.01 }?.gex
     }
 
-    private func levelTile(_ title: String, _ level: Double?, gex: Double?, tint: Color, scroll: String?, extra: String? = nil, valueText: String? = nil) -> some View {
+    private func levelTile(_ title: String, _ level: Double?, gex: Double?, tint: Color, scroll: String?, extra: String? = nil, valueText: String? = nil, id: String? = nil) -> some View {
         Button { if let scroll { store.focus(scroll) } } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(Theme.sans(10, .bold)).tracking(0.6).foregroundStyle(tint)
@@ -295,6 +303,7 @@ struct LiveMapView: View {
             .card(14)
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier(id ?? "level-\(title)")
     }
 
     private func levelRow(_ name: String, _ value: String, _ level: Double?, _ scroll: String?) -> some View {
