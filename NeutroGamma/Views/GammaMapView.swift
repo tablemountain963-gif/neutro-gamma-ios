@@ -128,7 +128,9 @@ struct GammaMapView: View {
             }
             .safeAreaInset(edge: .top, spacing: 0) {
                 columnHeader
-                    .padding(.top, 4)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity)
                     .background(Theme.canvas)
             }
             .clearsDock()
