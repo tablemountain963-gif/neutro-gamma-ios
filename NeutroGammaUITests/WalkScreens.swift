@@ -30,10 +30,12 @@ final class WalkScreens: XCTestCase {
                 XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'the box'")).firstMatch.exists)
             }
             if tab == "tab-gamma" {
-                let column = app.descendants(matching: .any)["gamma-columns"]
-                XCTAssertTrue(column.waitForExistence(timeout: 6))
-                let first = app.descendants(matching: .any)["ladder-first"]
-                XCTAssertTrue(first.waitForExistence(timeout: 8))
+                let columns = app.descendants(matching: .any).matching(identifier: "gamma-columns")
+                XCTAssertTrue(columns.firstMatch.waitForExistence(timeout: 6))
+                let column = columns.allElementsBoundByIndex.max { $0.frame.height < $1.frame.height } ?? columns.firstMatch
+                let strikes = app.descendants(matching: .any).matching(identifier: "ladder-first")
+                XCTAssertTrue(strikes.firstMatch.waitForExistence(timeout: 8))
+                let first = strikes.allElementsBoundByIndex.first { $0.isHittable } ?? strikes.firstMatch
                 XCTAssertGreaterThanOrEqual(first.frame.minY, column.frame.maxY, "First strike \(first.frame) header \(column.frame) \(first.label)")
             }
             if tab == "tab-trades" {
