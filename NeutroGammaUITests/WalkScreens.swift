@@ -33,15 +33,16 @@ final class WalkScreens: XCTestCase {
                 let column = app.staticTexts["NET GEX · Δ"]
                 XCTAssertTrue(column.waitForExistence(timeout: 6))
                 let dockTop = app.buttons["tab-gamma"].frame.minY
-                let strikes = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Strike '")).allElementsBoundByIndex.filter {
-                    $0.isHittable && $0.frame.height > 8 && $0.frame.minY > 80
-                }
-                XCTAssertFalse(strikes.isEmpty, "Gamma ladder did not expose a tappable strike row")
-                if let top = strikes.min(by: { $0.frame.minY < $1.frame.minY }) {
+                for _ in 0..<4 { app.swipeDown() }
+                let topStrikes = visibleStrikes(app)
+                XCTAssertFalse(topStrikes.isEmpty, "Gamma ladder did not expose a tappable strike row")
+                if let top = topStrikes.min(by: { $0.frame.minY < $1.frame.minY }) {
                     XCTAssertGreaterThanOrEqual(top.frame.minY + 1, column.frame.maxY, "Top strike is clipped under the column header")
                 }
-                if let bottom = strikes.max(by: { $0.frame.maxY < $1.frame.maxY }) {
-                    XCTAssertLessThanOrEqual(bottom.frame.maxY, dockTop + 1, "A strike row sits under the tab bar")
+                for _ in 0..<6 { app.swipeUp() }
+                let bottomStrikes = visibleStrikes(app)
+                if let bottom = bottomStrikes.max(by: { $0.frame.maxY < $1.frame.maxY }) {
+                    XCTAssertLessThanOrEqual(bottom.frame.maxY, dockTop - 4, "A strike row sits under the tab bar")
                 }
             }
             if tab == "tab-trades" {
@@ -90,6 +91,12 @@ final class WalkScreens: XCTestCase {
 
     func testLiveWalkNeedsDashboardSecret() throws {
         throw XCTSkip("Live screenshots need the NEUTRO_DASHBOARD_PASSWORD repository secret. This run walks the demo tape only. The password is never stored in the app.")
+    }
+
+    private func visibleStrikes(_ app: XCUIApplication) -> [XCUIElement] {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Strike '")).allElementsBoundByIndex.filter {
+            $0.isHittable && $0.frame.height > 8 && $0.frame.minY > 80
+        }
     }
 
     private func shot(_ app: XCUIApplication, name: String) {

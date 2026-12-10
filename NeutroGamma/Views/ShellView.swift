@@ -21,8 +21,6 @@ struct RootView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .safeAreaInset(edge: .bottom, spacing: 8) {
             GlassDock()
         }
         .background(Theme.canvas)
