@@ -2,6 +2,13 @@ import XCTest
 @testable import NeutroGamma
 
 final class GammaMathTests: XCTestCase {
+    func testTradeHeaderMatchesTheSelectedRows() {
+        XCTAssertEqual(TradeBookHeader.net([64, -25, 32]), 71)
+        XCTAssertEqual(TradeBookHeader.wins([64, -25, 32]), 2)
+        XCTAssertEqual(TradeBookHeader.net([-224.62, 180, -40]), -84.62, accuracy: 0.001)
+        XCTAssertEqual(TradeBookHeader.wins([-224.62, 180, -40]), 1)
+    }
+
     func testLadderBarSignFollowsTheModeValue() {
         XCTAssertTrue(LadderBarSign.isPositive(net: 37.39, deltaAdjusted: -1.98, modeIsDeltaAdjusted: false))
         XCTAssertFalse(LadderBarSign.isPositive(net: 37.39, deltaAdjusted: -1.98, modeIsDeltaAdjusted: true))

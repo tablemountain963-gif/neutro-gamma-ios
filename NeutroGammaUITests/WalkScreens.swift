@@ -24,6 +24,7 @@ final class WalkScreens: XCTestCase {
             button.tap()
             if tab == "tab-live" {
                 assertHeroFeedPill(app)
+                shot(app, name: "tab-live-hero")
                 assertLevelsClearTheDock(app)
                 let spark = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sparkline from'")).firstMatch
                 XCTAssertTrue(spark.waitForExistence(timeout: 4), "Hero sparkline missing")
@@ -91,12 +92,21 @@ final class WalkScreens: XCTestCase {
                 XCTAssertTrue(app.descendants(matching: .any)["trade-demo"].waitForExistence(timeout: 2))
                 let peaks = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'peak +'"))
                 XCTAssertEqual(peaks.count, 3, "Peak is repeated on an open row")
+                let openNet = app.descendants(matching: .any)["trade-net"]
+                let openWins = app.descendants(matching: .any)["trade-wins"]
+                XCTAssertTrue(openNet.waitForExistence(timeout: 4))
+                XCTAssertEqual(openNet.label, "Net +$71", openNet.label)
+                XCTAssertEqual(openWins.label, "Wins 2", openWins.label)
                 assertTradeLevels(app)
                 app.buttons["Closed"].tap()
                 let closedRow = app.descendants(matching: .any)["closed-trade"]
                 XCTAssertTrue(closedRow.waitForExistence(timeout: 4))
                 let legs = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '749C'")).firstMatch
                 XCTAssertTrue(legs.waitForExistence(timeout: 2), "SPY multi-leg close is missing")
+                let closedNet = app.descendants(matching: .any)["trade-net"]
+                let closedWins = app.descendants(matching: .any)["trade-wins"]
+                XCTAssertEqual(closedNet.label, "Net −$85", closedNet.label)
+                XCTAssertEqual(closedWins.label, "Wins 1", closedWins.label)
                 shot(app, name: "tab-trades-closed")
                 assertClearsDock(app, endID: "screen-end-trades", dockID: "tab-trades")
             }

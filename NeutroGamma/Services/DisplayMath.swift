@@ -1,5 +1,11 @@
 import Foundation
 
+public enum TradeBookHeader {
+    /// Open rows use v2's unrealized mark (`upnl_mid`). Closed rows use one-contract P&L.
+    public static func net(_ marks: [Double]) -> Double { marks.reduce(0, +) }
+    public static func wins(_ marks: [Double]) -> Int { marks.filter { $0 > 0 }.count }
+}
+
 public enum LadderBarSign {
     /// The row wash follows the value the selected ladder mode displays.
     public static func isPositive(net: Double?, deltaAdjusted: Double?, modeIsDeltaAdjusted: Bool) -> Bool {

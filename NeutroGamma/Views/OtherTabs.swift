@@ -259,9 +259,16 @@ struct TradesView: View {
                         message: "Trades from Neutro's published book show up here with live marks. Other tickers are filtered out."
                     )
                 } else {
+                    let marks = bookSide == "Open"
+                        ? open.map { $0.upnlMid ?? 0 }
+                        : closed.map { $0.pnl1cMid ?? $0.pnlMid ?? 0 }
                     HStack {
-                        Text("Net \(Fmt.money(closed.reduce(0) { $0 + ($1.pnl1cMid ?? $1.pnlMid ?? 0) }))").font(Theme.mono(12, .semibold)).foregroundStyle(Theme.text1)
-                        Text("Wins \(closed.filter { ($0.pnl1cMid ?? $0.pnlMid ?? 0) > 0 }.count)").font(Theme.mono(12)).foregroundStyle(Theme.text2)
+                        Text("Net \(Fmt.money(TradeBookHeader.net(marks)))")
+                            .font(Theme.mono(12, .semibold)).foregroundStyle(Theme.text1)
+                            .accessibilityIdentifier("trade-net")
+                        Text("Wins \(TradeBookHeader.wins(marks))")
+                            .font(Theme.mono(12)).foregroundStyle(Theme.text2)
+                            .accessibilityIdentifier("trade-wins")
                         Text("Size 1 ct").font(Theme.sans(12)).foregroundStyle(Theme.text3)
                     }
                     HStack {
