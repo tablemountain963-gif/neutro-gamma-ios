@@ -95,7 +95,8 @@ final class WalkScreens: XCTestCase {
                 app.buttons["Closed"].tap()
                 let closedRow = app.descendants(matching: .any)["closed-trade"]
                 XCTAssertTrue(closedRow.waitForExistence(timeout: 4))
-                XCTAssertTrue(closedRow.label.contains("2026-12-09"), closedRow.label)
+                let legs = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '749C'")).firstMatch
+                XCTAssertTrue(legs.waitForExistence(timeout: 2), "SPY multi-leg close is missing")
                 shot(app, name: "tab-trades-closed")
                 assertClearsDock(app, endID: "screen-end-trades", dockID: "tab-trades")
             }
@@ -366,7 +367,7 @@ final class WalkScreens: XCTestCase {
         let title = app.descendants(matching: .any).matching(identifier: titleID).firstMatch
         if endID == "screen-end-live", app.staticTexts["SPDR S&P 500 ETF"].waitForExistence(timeout: 2) {
             app.staticTexts["SPDR S&P 500 ETF"].tap()
-        } else if title.waitForExistence(timeout: 2) {
+        } else if title.waitForExistence(timeout: 2), title.isHittable {
             title.tap()
         } else if endID == "screen-end-context", app.staticTexts["Context"].exists {
             app.staticTexts["Context"].firstMatch.tap()

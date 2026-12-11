@@ -236,7 +236,7 @@ struct TradesView: View {
         let book = store.decodePayload(TradesOpenPayload.self, key: "trades_open")
         let history = store.decodePayload(TradesClosedPayload.self, key: "trades_closed")
         let open = (book?.open ?? []).filter { IndexBook.contains($0.symbol) }
-        let closedAll = (history?.closed ?? []).filter { IndexBook.contains($0.symbol) && !($0.option ?? "").contains("/") }
+        let closedAll = (history?.closed ?? []).filter { IndexBook.contains($0.symbol) }
         let days = ["ALL"] + Array(Array(Set(closedAll.compactMap(\.day))).sorted().reversed())
         let setups = ["ALL"] + Array(Set(closedAll.compactMap(\.setup))).sorted()
         let closed = closedAll.filter { row in
@@ -247,6 +247,11 @@ struct TradesView: View {
         let showBook = !(open.isEmpty && closedAll.isEmpty)
         return ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                Color.clear
+                    .frame(width: 0, height: 0)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("screen-trades")
+                    .accessibilityIdentifier("screen-trades")
                 FeedStatusCard()
                 if !showBook {
                     EmptyDesk(
@@ -305,7 +310,6 @@ struct TradesView: View {
                 ScreenTail(id: "screen-end-trades")
             }
             .padding(14)
-            .accessibilityIdentifier("screen-trades")
         }
         .clearsDock()
         .refreshable { await store.forceRefresh() }
@@ -448,7 +452,11 @@ struct TradesView: View {
     private func tradeRow(title: String, detail: String, value: String, up: Bool) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(Theme.mono(14, .semibold)).foregroundStyle(Theme.text1)
+                Text(title)
+                    .font(Theme.mono(14, .semibold))
+                    .foregroundStyle(Theme.text1)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(detail).font(Theme.sans(12)).foregroundStyle(Theme.text3).lineLimit(2)
             }
             Spacer()
