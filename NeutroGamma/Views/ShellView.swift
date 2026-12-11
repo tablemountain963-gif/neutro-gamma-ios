@@ -426,7 +426,7 @@ struct MoreListView: View {
 
     private func group(_ title: String, _ rows: [AnyView]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(Theme.sans(11, .bold)).tracking(1.2).foregroundStyle(Theme.goldPale)
+            Text(title).sectionCaption()
             VStack(spacing: 8) { ForEach(0..<rows.count, id: \.self) { rows[$0] } }
                 .padding(.vertical, 4)
                 .background(NG2.l1, in: RoundedRectangle(cornerRadius: 18, style: .continuous))

@@ -175,7 +175,7 @@ struct SignalsView: View {
         let empty = "No watch notes for \(store.symbol) in this session."
         let body = notes.isEmpty ? empty : notes.prefix(4).joined(separator: "\n")
         return VStack(alignment: .leading, spacing: 6) {
-            Text("WATCH FEED").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
+            Text("WATCH FEED").sectionCaption()
             Text(body)
                 .font(Theme.sans(13))
                 .foregroundStyle(Theme.text2)

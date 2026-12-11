@@ -90,15 +90,31 @@ enum Theme {
 
 struct CardSurface: ViewModifier {
     var radius: CGFloat = 20
+    var premium: Bool = false
     func body(content: Content) -> some View {
         content
-            .background(Theme.elevated, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .background {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(LinearGradient(colors: [Color(hex: 0x101116), Color(hex: 0x0B0C10)], startPoint: .top, endPoint: .bottom))
+            }
             .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(Theme.hair, lineWidth: 0.5))
+            .overlay(alignment: .top) {
+                if premium {
+                    LinearGradient(colors: [.clear, NG2.goldPale.opacity(0.55), .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(height: 1)
+                        .padding(.horizontal, 18)
+                }
+            }
     }
 }
 
 extension View {
-    func card(_ radius: CGFloat = 20) -> some View { modifier(CardSurface(radius: radius)) }
+    func card(_ radius: CGFloat = 20, premium: Bool = false) -> some View { modifier(CardSurface(radius: radius, premium: premium)) }
+
+    /// v2 section caption: 11 pt semibold, +0.14 em, gold.
+    func sectionCaption() -> some View {
+        font(Theme.sans(11, .semibold)).tracking(1.54).foregroundStyle(NG2.goldPale.opacity(0.9))
+    }
 
     /// Chart scrubbing swallows the page drag. UI tests need that drag to scroll.
     @ViewBuilder func chartScrubX<T: Plottable>(_ value: Binding<T?>) -> some View {

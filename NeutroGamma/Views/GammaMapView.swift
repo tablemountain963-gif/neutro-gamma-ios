@@ -462,7 +462,7 @@ struct GammaMapView: View {
 
     @ViewBuilder private var touchIntro: some View {
         if !ladderLines.isEmpty {
-            Text("IF / THEN").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
+            Text("IF / THEN").sectionCaption()
             ForEach(ladderLines, id: \.self) { line in
                 Text(line).font(Theme.mono(13)).foregroundStyle(Theme.text1)
             }
@@ -471,7 +471,7 @@ struct GammaMapView: View {
             Text("Gate \(Fmt.px(strike, 0)) is the first large node between price and the King.")
                 .font(Theme.sans(12)).foregroundStyle(Theme.text2)
         }
-        Text("TOUCH BY THE CLOSE").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3).padding(.top, 8)
+        Text("TOUCH BY THE CLOSE").sectionCaption().padding(.top, 8)
         if touchLines.isEmpty {
             Text("Touch odds publish with the gamma map.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
         }

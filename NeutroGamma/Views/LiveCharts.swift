@@ -12,7 +12,7 @@ struct SessionPriceChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("PRICE").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
+                Text("PRICE").sectionCaption()
                 Spacer()
                 picker
             }
@@ -170,7 +170,7 @@ struct GexByStrikeChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(useDA ? "DAG BY STRIKE" : "GEX BY STRIKE").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
+                Text(useDA ? "DAG BY STRIKE" : "GEX BY STRIKE").sectionCaption()
                 Spacer()
                 Button(useDA ? "DAG" : "GEX") { useDA.toggle(); FeedbackEngine.shared.selection() }
                     .font(Theme.sans(11, .bold)).foregroundStyle(Theme.goldPale)
@@ -277,7 +277,7 @@ struct VolumeReadCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("VOLUME").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
+            Text("VOLUME").sectionCaption()
             if let vol = store.bars?.vol {
                 HStack(spacing: 6) {
                     chip(vol.dayType.map { "\($0) day" } ?? "session")
@@ -357,7 +357,7 @@ struct NodeHeatmap: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("NODE STRENGTH").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
+            Text("NODE STRENGTH").sectionCaption()
             if let frame = frame, frame.times.count > 1, frame.strikes.count > 1 {
                 HeatCanvas(frame: frame, column: column)
                     .frame(height: 220)
@@ -416,7 +416,7 @@ struct NetGexTimeline: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("NET GEX").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
+                Text("NET GEX").sectionCaption()
                 Spacer()
                 HStack(spacing: 4) {
                     ForEach([(0, "All"), (120, "2h"), (60, "1h"), (30, "30m")], id: \.0) { item in
@@ -497,9 +497,9 @@ struct GammaKpiStrip: View {
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-            tile("REGIME", regimeValue, regimeNote)
+            tile("FLIP DISTANCE", regimeValue, regimeNote)
             tile("KING DRIFT", driftValue, driftNote)
-            tile("ATM IV", ivValue, atmNote, id: "atm-iv-source")
+            tile("0DTE CHAIN", ivValue, atmNote, id: "atm-iv-source")
         }
         .padding(.horizontal, 12)
         .accessibilityIdentifier("gamma-kpis")
@@ -510,7 +510,7 @@ struct GammaKpiStrip: View {
         return String(format: "%+.1f ATR", atr)
     }
 
-    private var regimeNote: String { store.gmap?.flipRegime?.text ?? "Flip distance in ATR" }
+    private var regimeNote: String { GammaMeasureLabel.flipDistance(store.gmap?.flipRegime?.text) }
 
     private var driftValue: String {
         guard let mig = store.gmap?.kingDrift?.mig else { return "—" }
@@ -528,9 +528,7 @@ struct GammaKpiStrip: View {
     }
 
     private var atmNote: String {
-        let source = store.gmap?.ivSrc ?? "Chain IV"
-        if source.contains("0DTE") { return "0DTE ATM chain IV" }
-        return source
+        return VolSourceLabel.chainNote(store.gmap?.ivSrc)
     }
 
     private var emValue: String {
@@ -563,7 +561,7 @@ struct BiasLogCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("PLAYBOOK BIAS").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
+            Text("PLAYBOOK BIAS").sectionCaption()
             Text(DeskWords.human(current)).font(Theme.sans(16, .semibold)).foregroundStyle(tone(current))
                 .accessibilityIdentifier("bias-headline")
             Text(history.isEmpty ? "The watcher logs a bias read from the open. Changes appear here with the reason." : "\(history.count) change\(history.count == 1 ? "" : "s") this session.")

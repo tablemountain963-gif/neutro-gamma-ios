@@ -6,6 +6,40 @@ public enum TradeBookHeader {
     public static func wins(_ marks: [Double]) -> Int { marks.filter { $0 > 0 }.count }
 }
 
+public enum VolSourceLabel {
+    /// Gamma Map `gmap.iv` / `iv_src`. The demo chain print is about 6%.
+    public static func chainNote(_ source: String?) -> String {
+        let source = source ?? "Chain IV"
+        if source.contains("0DTE") { return "0DTE ATM chain IV" }
+        return source
+    }
+
+    /// Context `implied.atm_iv`. This fixture is the next session, not the 0DTE chain and not a 30-day vol.
+    public static func implied(_ iv: Double, isZeroDte: Bool?) -> String {
+        let pct = String(format: "%.1f%%", iv * 100)
+        if isZeroDte == true { return "\(pct) 0DTE implied ATM IV" }
+        if isZeroDte == false { return "\(pct) next-day ATM IV" }
+        return "\(pct) ATM IV"
+    }
+}
+
+public enum GammaMeasureLabel {
+    /// Live hero sign is the 0DTE net GEX sum. It is not the flip-distance regime.
+    public static func netHeadline(negative: Bool) -> String {
+        negative ? "Negative 0DTE net" : "Positive 0DTE net"
+    }
+
+    public static func netAmount(_ money: String) -> String { "\(money) net" }
+
+    public static func dagLine(_ money: String) -> String { "Delta-adjusted gamma \(money) · 0DTE only" }
+
+    /// Gamma Map regime tile is spot versus the flip, in ATR. It is not net GEX.
+    public static func flipDistance(_ text: String?) -> String {
+        guard let text, !text.isEmpty else { return "Flip distance in ATR, not net GEX" }
+        return "Flip distance · \(text)"
+    }
+}
+
 public enum LadderBarSign {
     /// The row wash follows the value the selected ladder mode displays.
     public static func isPositive(net: Double?, deltaAdjusted: Double?, modeIsDeltaAdjusted: Bool) -> Bool {

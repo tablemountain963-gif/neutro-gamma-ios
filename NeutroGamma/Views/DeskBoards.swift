@@ -137,7 +137,7 @@ struct DeskUOA: View {
     private func runTile(_ title: String, _ book: JSONValue?, gold: Bool) -> some View {
         let stats = Desk.book(book)
         return VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.goldPale)
+            Text(title).sectionCaption()
             Text(Fmt.money(stats?.net)).font(Theme.mono(18, .semibold)).foregroundStyle(Desk.tone(stats?.net))
             Text(stats.map { "\(Desk.pct($0.rate)) · \(Int($0.n))" } ?? "—").font(Theme.sans(12)).foregroundStyle(Theme.text3)
         }
@@ -561,7 +561,8 @@ struct DeskContext: View {
     private func impliedMoveCard(implied: JSONValue?, closing: JSONValue?) -> some View {
         DeskCard(title: "IMPLIED MOVE") {
             if let iv = implied?["atm_iv"]?.doubleValue {
-                Text(String(format: "%.1f%% ATM IV", iv * 100)).font(Theme.mono(22, .semibold)).foregroundStyle(Theme.text1)
+                Text(VolSourceLabel.implied(iv, isZeroDte: implied?["is_0dte"]?.bool))
+                    .font(Theme.mono(22, .semibold)).foregroundStyle(Theme.text1)
             }
             HStack(spacing: 8) {
                 if let expiry = implied?["expiry"]?.stringValue {
@@ -793,12 +794,12 @@ struct DeskCard<Content: View>: View {
     @ViewBuilder var content: () -> Content
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(Theme.sans(11, .bold)).tracking(1.2).foregroundStyle(Theme.goldPale)
+            Text(title).sectionCaption()
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .card(16)
+        .card(16, premium: true)
     }
 }
 

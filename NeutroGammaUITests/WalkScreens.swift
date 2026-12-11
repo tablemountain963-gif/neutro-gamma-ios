@@ -25,12 +25,20 @@ final class WalkScreens: XCTestCase {
             if tab == "tab-live" {
                 assertHeroFeedPill(app)
                 shot(app, name: "tab-live-hero")
+                XCTAssertTrue(app.staticTexts["Negative 0DTE net"].waitForExistence(timeout: 2))
+                XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' net'")).firstMatch.exists)
+                XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Delta-adjusted gamma'")).firstMatch.exists)
                 assertLevelsClearTheDock(app)
                 let spark = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sparkline from'")).firstMatch
                 XCTAssertTrue(spark.waitForExistence(timeout: 4), "Hero sparkline missing")
                 XCTAssertFalse(spark.label.contains("0.00"), spark.label)
             }
             if tab == "tab-gamma" {
+                let flip = app.descendants(matching: .any).matching(identifier: "kpi-FLIP DISTANCE").firstMatch
+                XCTAssertTrue(flip.waitForExistence(timeout: 4))
+                XCTAssertTrue(flip.label.contains("Flip distance"), flip.label)
+                XCTAssertFalse(flip.label.contains("0DTE net"), flip.label)
+                shot(app, name: "tab-gamma-kpis")
                 assertGammaCentred(app)
                 assertLadderRows(app, mode: "Net gamma")
             }
@@ -182,6 +190,14 @@ final class WalkScreens: XCTestCase {
             if module == "context" {
                 XCTAssertTrue(app.staticTexts["MAPPED ZONE"].waitForExistence(timeout: 4))
                 XCTAssertTrue(app.staticTexts["IMPLIED MOVE"].exists)
+                let iv = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'next-day ATM IV' OR label CONTAINS '0DTE implied ATM IV'")).firstMatch
+                XCTAssertTrue(iv.waitForExistence(timeout: 4), "Implied move IV is not labelled apart from the 0DTE chain")
+                var scrolls = 0
+                while scrolls < 6 && iv.exists && iv.frame.minY > 220 {
+                    app.swipeUp(velocity: .slow)
+                    scrolls += 1
+                }
+                shot(app, name: "more-context-iv")
             }
             if module == "uoa" {
                 XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '/ /'")).firstMatch.exists)

@@ -106,7 +106,8 @@ struct LiveMapView: View {
                 .accessibilityLabel(store.demoMode ? "Demo data" : "Live feed")
                 .accessibilityIdentifier("hero-feed-pill")
             Text(Fmt.px(store.displaySpot))
-                .font(Theme.mono(40, .semibold))
+                .font(Theme.mono(56, .semibold))
+                .tracking(-1.68)
                 .foregroundStyle(Theme.text1)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
@@ -132,7 +133,7 @@ struct LiveMapView: View {
             spark
         }
         .padding(8)
-        .card()
+        .card(premium: true)
     }
 
     private var etfName: String {
@@ -174,12 +175,12 @@ struct LiveMapView: View {
             RoundedRectangle(cornerRadius: 2).fill(tone).frame(width: 3)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(negative ? "Negative gamma" : "Positive gamma")
+                    Text(GammaMeasureLabel.netHeadline(negative: negative))
                         .font(Theme.sans(16, .semibold)).foregroundStyle(tone)
-                    Text(Fmt.money(net)).font(Theme.mono(16, .semibold)).foregroundStyle(tone)
+                    Text(GammaMeasureLabel.netAmount(Fmt.money(net))).font(Theme.mono(16, .semibold)).foregroundStyle(tone)
                 }
                 Text(sentence).font(Theme.sans(13)).foregroundStyle(Theme.text2)
-                Text("Delta-adjusted gamma \(Fmt.money(store.cap?.netDa)) · 0DTE only")
+                Text(GammaMeasureLabel.dagLine(Fmt.money(store.cap?.netDa)))
                     .font(Theme.sans(12)).foregroundStyle(Theme.text3)
             }
         }
@@ -271,7 +272,7 @@ struct LiveMapView: View {
             if let scroll { store.focus(scroll) }
         } label: {
             VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
+                Text(title).sectionCaption()
                 Text(value).font(Theme.mono(22, .semibold)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
                 Text(subtitle).font(Theme.sans(12)).foregroundStyle(Theme.text2).lineLimit(2)
             }
@@ -287,7 +288,7 @@ struct LiveMapView: View {
 
     private var levels: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("KEY LEVELS").font(Theme.sans(11, .bold)).tracking(1.2).foregroundStyle(Theme.goldPale)
+            Text("KEY LEVELS").sectionCaption()
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                 levelTile("CALL WALL", store.ladder?.callWall, gex: gex(at: store.ladder?.callWall), tint: Theme.sky, scroll: store.ladder?.callWall.map { "k\($0)" })
                 levelTile(kingPutTitle, store.ladder?.king ?? store.ladder?.putWall, gex: gex(at: store.ladder?.king ?? store.ladder?.putWall), tint: Theme.crimson, scroll: (store.ladder?.king ?? store.ladder?.putWall).map { "k\($0)" })
@@ -351,7 +352,7 @@ struct LiveMapView: View {
     private var positions: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("OPEN POSITIONS").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
+                Text("OPEN POSITIONS").sectionCaption()
                 Spacer()
                 Text("PAPER").font(Theme.sans(10, .bold)).foregroundStyle(Theme.amber)
                 Text(store.positions.totalLabel).font(Theme.mono(13, .semibold)).foregroundStyle(Theme.text1)
