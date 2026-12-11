@@ -498,60 +498,19 @@ struct DeskContext: View {
                 let implied = root?["implied"]?[symbol]
                 let closing = root?["closing"]?[symbol]
                 let tape = root?["activity"]?[symbol]
-                DeskCard(title: "\(symbol) · \(Desk.etfName(symbol))") {
-                        if let session = zone?["session"]?.stringValue {
-                            Text("Session \(session)").font(Theme.mono(12)).foregroundStyle(Theme.text3)
-                        }
-                        if let ref = zone?["ref"]?.doubleValue {
-                            Text("Reference \(Fmt.px(ref))").font(Theme.mono(16, .semibold)).foregroundStyle(Theme.text1)
-                        }
-                        let bands = zone?["zones"]?.arrayValue ?? []
-                        let kinds = uniqueRows(bands) { $0["kind"]?.stringValue ?? "" }
-                        ForEach(Array(kinds.prefix(4).enumerated()), id: \.offset) { _, band in
-                            let kind = band["kind"]?.stringValue ?? ""
-                            let same = bands.filter { $0["kind"]?.stringValue == kind }
-                            let etf = band["etf"]?.arrayValue?.compactMap(\.doubleValue) ?? []
-                            let line = "\(DeskWords.phrase(kind)) · rank \(Int(band["rank"]?.doubleValue ?? 1)) · \(etf.map { Fmt.px($0) }.joined(separator: " – "))"
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(line).font(Theme.mono(12)).foregroundStyle(Theme.text2)
-                                if same.count > 1 {
-                                    Text("\(same.count) bands, top rank shown").font(Theme.sans(11)).foregroundStyle(Theme.text3)
-                                }
-                            }
-                            .deskRow(line)
-                        }
-                        if let iv = implied?["atm_iv"]?.doubleValue {
-                            Text(String(format: "ATM IV %.1f%% · %@", iv * 100, implied?["expiry"]?.stringValue ?? "")).font(Theme.sans(13)).foregroundStyle(Theme.text2)
-                        }
-                        if let move = implied?["move_to_close"]?.doubleValue {
-                            Text("To the close ±\(Fmt.px(move))").font(Theme.mono(13)).foregroundStyle(Theme.goldPale)
-                        }
-                        if closing != nil {
-                            Text("Close  call \(Fmt.px(closing?["call_wall"]?.doubleValue, 0)) · put \(Fmt.px(closing?["put_wall"]?.doubleValue, 0)) · flip \(Fmt.px(closing?["flip"]?.doubleValue))")
-                                .font(Theme.mono(12)).foregroundStyle(Theme.text2)
-                        }
-                        if let top = zone?["zones"]?.arrayValue?.first {
-                            let centre = top["etf"]?.arrayValue?.compactMap(\.doubleValue)
-                            Text("Notional \(Fmt.money(top["notional"]?.doubleValue))")
-                                .font(Theme.sans(13, .semibold)).foregroundStyle(Theme.text1)
-                            if let centre, centre.count >= 2 {
-                                Text("Centre \(Fmt.px(centre[centre.count / 2]))").font(Theme.mono(12)).foregroundStyle(Theme.goldPale)
-                            }
-                        }
-                        if let same = implied?["is_0dte"]?.bool {
-                            Text(same ? "Expiry type: Same day" : "Expiry type: Next day").font(Theme.sans(12)).foregroundStyle(Theme.text2)
-                        }
-                        if let off = tape?["off_exch_pct"]?.doubleValue {
-                            Text(String(format: "Off-exchange share %.1f%%", off * 100)).font(Theme.sans(13)).foregroundStyle(Theme.text1)
-                            if let z = tape?["z_off_exch_pct"]?.doubleValue {
-                                Text(String(format: "%+.2f sd vs 20-day", z)).font(Theme.mono(12)).foregroundStyle(Theme.text3)
-                            }
-                            Text("Average trade size \(Fmt.compact(tape?["avg_size"]?.doubleValue, 0))").font(Theme.sans(13)).foregroundStyle(Theme.text2)
-                            Text("VWAP \(Fmt.px(tape?["vwap"]?.doubleValue))").font(Theme.mono(13)).foregroundStyle(Theme.goldPale)
-                        }
-                        if zone == nil && implied == nil && closing == nil && tape == nil {
-                            Text("No mapped levels yet for \(symbol).").font(Theme.sans(13)).foregroundStyle(Theme.text3)
-                        }
+                Text("\(symbol) · \(Desk.etfName(symbol))")
+                    .font(Theme.sans(13, .semibold)).foregroundStyle(Theme.goldPale)
+                if zone != nil {
+                    mappedZoneCard(symbol: symbol, zone: zone, closing: closing)
+                }
+                if implied != nil {
+                    impliedMoveCard(implied: implied, closing: closing)
+                }
+                if tape != nil {
+                    tapeCard(tape)
+                }
+                if zone == nil && implied == nil && closing == nil && tape == nil {
+                    Text("No mapped levels yet for \(symbol).").font(Theme.sans(13)).foregroundStyle(Theme.text3)
                 }
             }
             Text("End of context")
@@ -559,6 +518,81 @@ struct DeskContext: View {
                 .foregroundStyle(Theme.text3)
                 .accessibilityIdentifier("screen-end-context")
                 .id("screen-end-context")
+        }
+    }
+
+    private func mappedZoneCard(symbol: String, zone: JSONValue?, closing: JSONValue?) -> some View {
+        let bands = zone?["zones"]?.arrayValue ?? []
+        let kinds = uniqueRows(bands) { $0["kind"]?.stringValue ?? "" }
+        let top = bands.first
+        let centre = top?["etf"]?.arrayValue?.compactMap(\.doubleValue) ?? []
+        return DeskCard(title: "MAPPED ZONE") {
+            if let session = zone?["session"]?.stringValue {
+                Text("\(symbol) · \(session)").font(Theme.mono(12)).foregroundStyle(Theme.text3)
+            }
+            if let ref = zone?["ref"]?.doubleValue {
+                Text(Fmt.px(ref)).font(Theme.mono(22, .semibold)).foregroundStyle(Theme.text1)
+            }
+            ForEach(Array(kinds.prefix(3).enumerated()), id: \.offset) { _, band in
+                let kind = band["kind"]?.stringValue ?? ""
+                let same = bands.filter { $0["kind"]?.stringValue == kind }
+                let etf = band["etf"]?.arrayValue?.compactMap(\.doubleValue) ?? []
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(DeskWords.phrase(kind)).font(Theme.sans(14, .semibold)).foregroundStyle(Theme.text1)
+                    Text(etf.map { Fmt.px($0) }.joined(separator: " – ")).font(Theme.mono(12)).foregroundStyle(Theme.text2)
+                    Text("Rank \(Int(band["rank"]?.doubleValue ?? 1)) · \(same.count) bands")
+                        .font(Theme.sans(11)).foregroundStyle(Theme.text3)
+                }
+            }
+            if let notional = top?["notional"]?.doubleValue {
+                Text("Notional \(Fmt.money(notional))").font(Theme.sans(13, .semibold)).foregroundStyle(Theme.text1)
+            }
+            if centre.count >= 2 {
+                Text("Centre \(Fmt.px(centre[centre.count / 2]))").font(Theme.mono(12)).foregroundStyle(Theme.goldPale)
+            }
+            if closing != nil {
+                Text("Close call \(Fmt.px(closing?["call_wall"]?.doubleValue, 0)) · put \(Fmt.px(closing?["put_wall"]?.doubleValue, 0))")
+                    .font(Theme.mono(12)).foregroundStyle(Theme.text2)
+            }
+        }
+        .accessibilityIdentifier("context-zone")
+    }
+
+    private func impliedMoveCard(implied: JSONValue?, closing: JSONValue?) -> some View {
+        DeskCard(title: "IMPLIED MOVE") {
+            if let iv = implied?["atm_iv"]?.doubleValue {
+                Text(String(format: "%.1f%% ATM IV", iv * 100)).font(Theme.mono(22, .semibold)).foregroundStyle(Theme.text1)
+            }
+            HStack(spacing: 8) {
+                if let expiry = implied?["expiry"]?.stringValue {
+                    Text(expiry).font(Theme.mono(12)).foregroundStyle(Theme.text2)
+                }
+                if let same = implied?["is_0dte"]?.bool {
+                    Text(same ? "Same day" : "Next day").font(Theme.sans(12, .semibold)).foregroundStyle(Theme.goldPale)
+                }
+            }
+            if let move = implied?["move_to_close"]?.doubleValue {
+                Text("To the close ±\(Fmt.px(move))").font(Theme.mono(13)).foregroundStyle(Theme.text1)
+            } else if let session = implied?["move_session"]?.doubleValue {
+                Text("Session move ±\(Fmt.px(session))").font(Theme.mono(13)).foregroundStyle(Theme.text1)
+            }
+            if closing != nil {
+                Text("Flip \(Fmt.px(closing?["flip"]?.doubleValue))").font(Theme.mono(12)).foregroundStyle(Theme.text3)
+            }
+        }
+        .accessibilityIdentifier("context-implied")
+    }
+
+    private func tapeCard(_ tape: JSONValue?) -> some View {
+        DeskCard(title: "TAPE") {
+            if let off = tape?["off_exch_pct"]?.doubleValue {
+                Text(String(format: "Off-exchange %.1f%%", off * 100)).font(Theme.sans(14, .semibold)).foregroundStyle(Theme.text1)
+                if let z = tape?["z_off_exch_pct"]?.doubleValue {
+                    Text(String(format: "%+.2f sd vs 20-day", z)).font(Theme.mono(12)).foregroundStyle(Theme.text3)
+                }
+            }
+            Text("Average trade size \(Fmt.compact(tape?["avg_size"]?.doubleValue, 0))").font(Theme.sans(13)).foregroundStyle(Theme.text2)
+            Text("VWAP \(Fmt.px(tape?["vwap"]?.doubleValue))").font(Theme.mono(13)).foregroundStyle(Theme.goldPale)
         }
     }
 }
@@ -613,10 +647,26 @@ struct DeskLearning: View {
                         Text(DeskWords.phrase(row["key"]?.stringValue)).font(Theme.sans(14)).foregroundStyle(Theme.text1)
                         Spacer()
                         Text(row["hit_rate"]?.doubleValue.map { String(format: "%.0f%%", $0 * 100) } ?? "—").font(Theme.mono(13)).foregroundStyle(Theme.goldPale)
-                        if let pnl = row["avg_pnl"]?.doubleValue, abs(pnl) >= 0.5 {
-                            Text(Fmt.money(pnl)).font(Theme.mono(12)).foregroundStyle(Desk.tone(pnl))
+                        if let pnl = DeskMoney.shown(row["avg_pnl"]?.doubleValue) {
+                            Text(pnl).font(Theme.mono(12)).foregroundStyle(Desk.tone(row["avg_pnl"]?.doubleValue))
                         }
                     }
+                }
+            }
+            DeskCard(title: "P&L") {
+                let rows = journal?["score_by_source"]?.arrayValue ?? score?["by_type"]?.arrayValue ?? []
+                if rows.isEmpty {
+                    Text("No source P&L in this journal.").font(Theme.sans(13)).foregroundStyle(Theme.text2)
+                }
+                ForEach(rows, id: \.selfID) { row in
+                    HStack {
+                        Text(DeskWords.phrase(row["key"]?.stringValue)).font(Theme.sans(14)).foregroundStyle(Theme.text1)
+                        Spacer()
+                        Text(DeskMoney.shown(row["avg_pnl"]?.doubleValue) ?? "—")
+                            .font(Theme.mono(13, .semibold))
+                            .foregroundStyle(Desk.tone(row["avg_pnl"]?.doubleValue))
+                    }
+                    .accessibilityIdentifier("learning-pnl")
                 }
             }
             DeskCard(title: "JOURNAL") {
@@ -696,6 +746,16 @@ extension View {
         accessibilityElement(children: .ignore)
             .accessibilityIdentifier("desk-row")
             .accessibilityLabel(label)
+    }
+}
+
+enum DeskMoney {
+    /// Dollar text for a P&L row. Zero-dollar readings stay off the screen.
+    static func shown(_ value: Double?) -> String? {
+        guard let value else { return nil }
+        let text = Fmt.money(value)
+        if text == "+$0" || text == "-$0" || text == "−$0" || abs(value) < 0.5 { return nil }
+        return text
     }
 }
 

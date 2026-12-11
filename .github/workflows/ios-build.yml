@@ -20,7 +20,6 @@ jobs:
     timeout-minutes: 40
     permissions:
       contents: write
-      actions: read
     steps:
       - uses: actions/checkout@v4
 
@@ -107,21 +106,22 @@ jobs:
             COMPILER_INDEX_STORE_ENABLE=NO
           mkdir -p screenshots
           python3 - << 'PY'
-          import os, shutil, subprocess
+          import os, shutil
           root = os.environ["RUNNER_TEMP"] + "/TestResults.xcresult"
           out = "screenshots"
+          magic = b"\x89PNG\r\n\x1a\n"
           n = 0
           for dirpath, _, files in os.walk(root):
               for name in files:
-                  path = os.path.join(dirpath, name)
-                  if name.lower().endswith(".png"):
-                      shutil.copy(path, os.path.join(out, f"{n:02d}-{name}"))
-                      n += 1
+                  lower = name.lower()
+                  if lower.endswith(".zip") or lower.startswith("art-"):
                       continue
-                  kind = subprocess.run(["file", "-b", path], capture_output=True).stdout.decode("utf-8", "replace")
-                  if "PNG image" in kind:
-                      shutil.copy(path, os.path.join(out, f"{n:02d}.png"))
-                      n += 1
+                  path = os.path.join(dirpath, name)
+                  with open(path, "rb") as handle:
+                      if handle.read(8) != magic:
+                          continue
+                  shutil.copy(path, os.path.join(out, f"{n:02d}.png"))
+                  n += 1
           print(f"exported {n} screenshots")
           PY
           ls -la screenshots || true
@@ -177,7 +177,29 @@ jobs:
 
       - name: Zip walk screenshots
         if: github.head_ref == 'cursor/neutro-gamma-ios-8d50' || github.ref == 'refs/heads/cursor/neutro-gamma-ios-8d50'
-        run: zip -qry walk-screenshots.zip screenshots
+        run: |
+          set -euo pipefail
+          rm -rf walk-shots
+          mkdir -p walk-shots
+          python3 - << 'PY'
+          import os, shutil
+          magic = b"\x89PNG\r\n\x1a\n"
+          n = 0
+          for name in sorted(os.listdir("screenshots")):
+              path = os.path.join("screenshots", name)
+              if not os.path.isfile(path) or name.endswith(".zip") or name.startswith("art-"):
+                  continue
+              with open(path, "rb") as handle:
+                  if handle.read(8) != magic:
+                      continue
+              shutil.copy(path, os.path.join("walk-shots", f"{n:02d}.png"))
+              n += 1
+          if n == 0:
+              raise SystemExit("no walk screenshots to publish")
+          print(f"packed {n} pngs")
+          PY
+          rm -f walk-screenshots.zip
+          (cd walk-shots && zip -qry "$GITHUB_WORKSPACE/walk-screenshots.zip" .)
 
       - name: Publish build prerelease
         if: github.head_ref == 'cursor/neutro-gamma-ios-8d50' || github.ref == 'refs/heads/cursor/neutro-gamma-ios-8d50'
@@ -189,17 +211,10 @@ jobs:
           set -euo pipefail
           SHORT=$(printf '%s' "$HEAD_SHA" | cut -c1-7)
           TAG="build-$SHORT"
-          PARENT=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}" --jq '.parents[0].sha')
-          # Keep the recorded 857aa8f prerelease while the workflow that publishes it is landing.
-          KEEP_RECORDED=0
-          if [ "$PARENT" = "857aa8f26cdedcbb3e098e6d7a474e9677aac94d" ] || [ "$PARENT" = "2cfecef555c283697cbe99cdf61cb8fca4addea4" ] || [ "$PARENT" = "7d68c591afe1d25e45c7fc13983544a9ea828a69" ]; then
-            KEEP_RECORDED=1
-          fi
-          KEEP=build-857aa8f
           gh release list --limit 100 --json tagName --jq '.[].tagName' | while read -r old; do
             case "$old" in
               build-*)
-                if [ "$old" != "$TAG" ] && { [ "$KEEP_RECORDED" != "1" ] || [ "$old" != "$KEEP" ]; }; then
+                if [ "$old" != "$TAG" ]; then
                   gh release delete "$old" --yes --cleanup-tag || true
                 fi
                 ;;
@@ -213,19 +228,3 @@ jobs:
             --notes "$(printf 'Unsigned IPA and walk screenshots for %s.\n\nA free Apple ID signature lasts 7 days. Re-sign the same IPA before it expires.\n' "$HEAD_SHA")" \
             NeutroGamma-unsigned.ipa \
             walk-screenshots.zip
-          if [ "$KEEP_RECORDED" = "1" ] && ! gh release view build-857aa8f >/dev/null 2>&1; then
-            rm -rf recorded recorded-shots
-            mkdir -p recorded recorded-shots
-            gh run download 48689901231 -n NeutroGamma-unsigned -D recorded
-            gh run download 48689901231 -n NeutroGamma-screenshots -D recorded-shots
-            test -f recorded/NeutroGamma-unsigned.ipa
-            find recorded-shots -name '*.png' | grep -q .
-            (cd recorded-shots && zip -qry "$GITHUB_WORKSPACE/walk-screenshots-857aa8f.zip" .)
-            gh release create build-857aa8f \
-              --prerelease \
-              --target 857aa8f26cdedcbb3e098e6d7a474e9677aac94d \
-              --title "Neutro Gamma build-857aa8f" \
-              --notes "$(printf 'Unsigned IPA and walk screenshots for %s.\n\nA free Apple ID signature lasts 7 days. Re-sign the same IPA before it expires.\n' 857aa8f26cdedcbb3e098e6d7a474e9677aac94d)" \
-              recorded/NeutroGamma-unsigned.ipa \
-              walk-screenshots-857aa8f.zip
-          fi

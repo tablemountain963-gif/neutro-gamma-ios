@@ -1,5 +1,13 @@
 import Foundation
 
+public enum LadderBarSign {
+    /// The row wash follows the value the selected ladder mode displays.
+    public static func isPositive(net: Double?, deltaAdjusted: Double?, modeIsDeltaAdjusted: Bool) -> Bool {
+        let shown = modeIsDeltaAdjusted ? (deltaAdjusted ?? 0) : (net ?? 0)
+        return shown >= 0
+    }
+}
+
 enum GEXUnits {
     /// levels.py:3-5. Dollars of dealer hedging per $1 of underlying move.
     static let caption = "Dealer hedging $ per $1 move · calls + · puts −"

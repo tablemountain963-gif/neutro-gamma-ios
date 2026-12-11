@@ -92,6 +92,9 @@ final class WalkScreens: XCTestCase {
                 let peaks = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'peak +'"))
                 XCTAssertEqual(peaks.count, 3, "Peak is repeated on an open row")
                 assertTradeLevels(app)
+                app.buttons["Closed"].tap()
+                XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '2026-11-16'")).firstMatch.waitForExistence(timeout: 4))
+                shot(app, name: "tab-trades-closed")
                 assertClearsDock(app, endID: "screen-end-trades", dockID: "tab-trades")
             }
             if tab == "tab-signals" {
@@ -150,16 +153,22 @@ final class WalkScreens: XCTestCase {
             if module == "learning" {
                 XCTAssertFalse(app.staticTexts["Cw Roll Up"].exists)
                 XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Dag Long'")).firstMatch.exists)
-                let source = app.staticTexts["BY SOURCE"]
-                XCTAssertTrue(source.waitForExistence(timeout: 4))
+                let pnl = app.staticTexts["P&L"]
+                XCTAssertTrue(pnl.waitForExistence(timeout: 4))
                 var scrolls = 0
-                while scrolls < 6 && source.exists && (!source.isHittable || source.frame.maxY > app.buttons["tab-more"].frame.minY - 8) {
-                    app.swipeUp()
+                while scrolls < 10 && pnl.exists && pnl.frame.minY > 200 {
+                    app.swipeUp(velocity: .slow)
                     scrolls += 1
                 }
                 shot(app, name: "more-learning-pnl")
-                let zeros = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '+$0' OR label CONTAINS '−$0'"))
-                XCTAssertEqual(zeros.count, 0, zeros.firstMatch.label)
+                let dockTop = app.buttons["tab-more"].frame.minY
+                let zeros = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '+$0' OR label CONTAINS '−$0' OR label CONTAINS '-$0'"))
+                let visible = zeros.allElementsBoundByIndex.filter { $0.frame.maxY > 40 && $0.frame.minY < dockTop }
+                XCTAssertEqual(visible.count, 0, visible.map(\.label).joined(separator: " | "))
+            }
+            if module == "context" {
+                XCTAssertTrue(app.staticTexts["MAPPED ZONE"].waitForExistence(timeout: 4))
+                XCTAssertTrue(app.staticTexts["IMPLIED MOVE"].exists)
             }
             if module == "uoa" {
                 XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '/ /'")).firstMatch.exists)

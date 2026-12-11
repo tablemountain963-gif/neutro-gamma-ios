@@ -149,7 +149,14 @@ struct GammaMapView: View {
                 metricButton("Delta-adjusted", on: store.showDeltaAdjustedBars) { store.showDeltaAdjustedBars = true }
             }
             .padding(.horizontal, 12)
-            .padding(.bottom, 6)
+            .padding(.bottom, 2)
+            Text(store.showDeltaAdjustedBars ? "Bar color follows DAG" : "Bar color follows net gamma")
+                .font(Theme.sans(11))
+                .foregroundStyle(Theme.text3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 6)
+                .accessibilityIdentifier("ladder-bar-legend")
             columnHeader
             ScrollViewReader { proxy in
                 ScrollView {
@@ -496,8 +503,9 @@ struct StrikeRowView: View {
     var kingID: Bool = false
 
     var body: some View {
+        let positive = LadderBarSign.isPositive(net: row.gex, deltaAdjusted: row.da, modeIsDeltaAdjusted: store.showDeltaAdjustedBars)
         let gex = store.showDeltaAdjustedBars ? (row.da ?? 0) : (row.gex ?? 0)
-        let positive = gex >= 0
+        let netPositive = (row.gex ?? 0) >= 0
         let fraction = store.barScale.fraction(absValue: abs(gex), maxAbs: maxAbs)
         let alpha = positive ? 0.15 + 0.13 * fraction : 0.15 + 0.17 * fraction
             let isKing = isKingFlag
@@ -513,7 +521,7 @@ struct StrikeRowView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(Fmt.cg(row.gex))
                         .font(Theme.mono(15, .bold))
-                        .foregroundStyle(isKing ? NG.crimson : (isCall ? NG.sky : (positive ? NG.posNum : NG.negNum)))
+                        .foregroundStyle(isKing ? NG.crimson : (isCall ? NG.sky : (netPositive ? NG.posNum : NG.negNum)))
                     deltaLine(row.gexChange)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

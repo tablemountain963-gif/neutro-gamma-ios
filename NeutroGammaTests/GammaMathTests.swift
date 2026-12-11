@@ -2,6 +2,14 @@ import XCTest
 @testable import NeutroGamma
 
 final class GammaMathTests: XCTestCase {
+    func testLadderBarSignFollowsTheModeValue() {
+        XCTAssertTrue(LadderBarSign.isPositive(net: 37.39, deltaAdjusted: -1.98, modeIsDeltaAdjusted: false))
+        XCTAssertFalse(LadderBarSign.isPositive(net: 37.39, deltaAdjusted: -1.98, modeIsDeltaAdjusted: true))
+        XCTAssertFalse(LadderBarSign.isPositive(net: -5.93, deltaAdjusted: 12.26, modeIsDeltaAdjusted: false))
+        XCTAssertTrue(LadderBarSign.isPositive(net: -5.93, deltaAdjusted: 12.26, modeIsDeltaAdjusted: true))
+        XCTAssertTrue(LadderBarSign.isPositive(net: nil, deltaAdjusted: nil, modeIsDeltaAdjusted: true))
+    }
+
     func testNetGexAndDagAreSums() {
         let rows = [
             GammaMath.KV(k: 720, v: 1_000_000),
