@@ -1,0 +1,9 @@
+{
+ "leader": "vm",
+ "epoch": 12,
+ "ttl_ms": -1,
+ "want": null,
+ "state_age_s": null,
+ "quota": true,
+ "at": 1796763299364
+}

@@ -1,0 +1,863 @@
+[
+ {
+  "screen": "Live Map",
+  "source": "tick.spots.SPY.p",
+  "label": "Price",
+  "format": "722.45 (2 dp, tabular)",
+  "status": "shown"
+ },
+ {
+  "screen": "Live Map",
+  "source": "tick.prior_close.SPY.prior_close",
+  "label": "vs 12/7 close",
+  "format": "+1.31 (+0.18%)",
+  "status": "shown"
+ },
+ {
+  "screen": "Live Map",
+  "source": "cap.net_gex",
+  "label": "Net gamma (0DTE)",
+  "format": "−$199.2M",
+  "status": "shown"
+ },
+ {
+  "screen": "Live Map",
+  "source": "cap.net_da",
+  "label": "Delta-adjusted gamma",
+  "format": "−$51.3M",
+  "status": "shown"
+ },
+ {
+  "screen": "Live Map",
+  "source": "cap.levels.0dte.call_wall",
+  "label": "Call wall",
+  "format": "728 · +$11.6M",
+  "status": "shown"
+ },
+ {
+  "screen": "Live Map",
+  "source": "cap.levels.0dte.put_wall / King",
+  "label": "King · Put wall",
+  "format": "715 · −$146.3M",
+  "status": "shown"
+ },
+ {
+  "screen": "Live Map",
+  "source": "gmap.levels.flip (+flip_src)",
+  "label": "Gamma flip",
+  "format": "728.37 + source tag",
+  "status": "shown"
+ },
+ {
+  "screen": "Live Map",
+  "source": "gmap.straddle",
+  "label": "Expected move",
+  "format": "±$7.90 (hidden when stale > 15 min)",
+  "status": "shown"
+ },
+ {
+  "screen": "Live Map",
+  "source": "cap.session / tick.overnight.on",
+  "label": "Market pill",
+  "format": "Overnight / After hours / Pre-market / Open / Closed",
+  "status": "shown"
+ },
+ {
+  "screen": "Live Map",
+  "source": "tick.spots.SYM.src",
+  "label": "Feed pill source",
+  "format": "rh-24_5 → 24/5 feed; itm → ITM feed",
+  "status": "shown"
+ },
+ {
+  "screen": "Live Map",
+  "source": "cap.target_session",
+  "label": "Next 0DTE session",
+  "format": "Wed 12/9",
+  "status": "shown"
+ },
+ {
+  "screen": "Live Map",
+  "source": "cap.z_n, cap.n, cap.gamma_scope, cap.note",
+  "label": "",
+  "format": "",
+  "status": "dropped: engine internals"
+ },
+ {
+  "screen": "Signals",
+  "source": "playbook.live.signals[].type",
+  "label": "Setup",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Signals",
+  "source": "playbook.live.signals[].dir",
+  "label": "Direction",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Signals",
+  "source": "playbook.live.signals[].entry / target / stop",
+  "label": "Entry · Target · Stop",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Signals",
+  "source": "playbook.live.signals[].rr",
+  "label": "Reward : risk",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Signals",
+  "source": "playbook.live.signals[].alignment / align_need",
+  "label": "Alignment (needs N%)",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Signals",
+  "source": "playbook.live.signals[].align_parts.*",
+  "label": "Regime · Levels · 0DTE map · Open interest · Flow · Volume",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Signals",
+  "source": "playbook.live.signals[].option.strike/right/expiry",
+  "label": "Contract",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Signals",
+  "source": "playbook.live.signals[].why",
+  "label": "Reason (segments with engine tokens removed)",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Signals",
+  "source": "playbook.live.signals[].atm_iv",
+  "label": "ATM IV",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Signals",
+  "source": "playbook.live.signals[].em",
+  "label": "Expected move",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Signals",
+  "source": "playbook.live.signals[].status / posted",
+  "label": "Paper · not posted",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Signals",
+  "source": "split_tape, exit_rule, regime_shift, state_x, iv_policy, grace_min, cat_stop, time_stop_min, multi_leg_ok, allow_short_premium, bias_changes, src",
+  "label": "",
+  "format": "",
+  "status": "dropped: engine internals; exit rule is summarised in the contract sheet copy"
+ },
+ {
+  "screen": "Trades",
+  "source": "trades_open.open[] (symbol ∈ SPY/QQQ/IWM)",
+  "label": "Open position",
+  "format": "strike + right + expiry · 1 contract",
+  "status": "shown"
+ },
+ {
+  "screen": "Trades",
+  "source": "entry_mid / mark_mid",
+  "label": "Entry · Mark",
+  "format": "2 dp",
+  "status": "shown"
+ },
+ {
+  "screen": "Trades",
+  "source": "upnl_mid / ret_mid",
+  "label": "P&L · Return",
+  "format": "+$64.00 · +26.6%",
+  "status": "shown"
+ },
+ {
+  "screen": "Trades",
+  "source": "target / stop / peak_ret",
+  "label": "Target · Stop · Peak",
+  "format": "2 dp · %",
+  "status": "shown"
+ },
+ {
+  "screen": "Trades",
+  "source": "mark_age_s",
+  "label": "Mark age",
+  "format": "12s; > 30 s amber, > 120 s crimson",
+  "status": "shown"
+ },
+ {
+  "screen": "Trades",
+  "source": "trades_closed.closed[].reason",
+  "label": "Exit reason",
+  "format": "Target hit / Stopped / Time exit",
+  "status": "shown"
+ },
+ {
+  "screen": "Trades",
+  "source": "shadow_k67_floor, shadow_k75_floor, shadow_t25be_floor, shadow_t15p3_floor, ratchet_*, prem_stop_px, half_taken, cat, mode",
+  "label": "",
+  "format": "",
+  "status": "dropped: shadow/engine internals; see Shadows"
+ },
+ {
+  "screen": "Trades",
+  "source": "non-index symbols (NVDA, AMD, MSFT) and multi-leg brief rows",
+  "label": "",
+  "format": "",
+  "status": "dropped: out of the SPY/QQQ/IWM universe; brief rows are modelled"
+ },
+ {
+  "screen": "Shadows",
+  "source": "live_baseline.all.net",
+  "label": "Live exit rule, net",
+  "format": "+$1,428.50",
+  "status": "shown"
+ },
+ {
+  "screen": "Shadows",
+  "source": "live_baseline.all.n / win_rate / avg_win / avg_loss",
+  "label": "trades · win rate · avg win / loss",
+  "format": "16 · 37.5% · $371 / −$80",
+  "status": "shown"
+ },
+ {
+  "screen": "Shadows",
+  "source": "exits[].name / desc",
+  "label": "Card title / description",
+  "format": "text",
+  "status": "shown"
+ },
+ {
+  "screen": "Shadows",
+  "source": "exits[].all.delta",
+  "label": "vs live rule",
+  "format": "+$264.48",
+  "status": "shown"
+ },
+ {
+  "screen": "Shadows",
+  "source": "exits[].all.shadow.net / win_rate / n",
+  "label": "Shadow net · Win rate · Trades",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Shadows",
+  "source": "exits[].review",
+  "label": "Review date",
+  "format": "Mon 11/24",
+  "status": "shown"
+ },
+ {
+  "screen": "Shadows",
+  "source": "entries[].all.real.net / n / win_rate",
+  "label": "on real quotes · Real-quote trades · Win rate",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Shadows",
+  "source": "entries[].all.model.net",
+  "label": "Model net",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Shadows",
+  "source": "strategies.all.by_setup[]",
+  "label": "By setup row",
+  "format": "setup label · n · win % · net",
+  "status": "shown"
+ },
+ {
+  "screen": "Shadows",
+  "source": "stale_skip, filters, entries_error (shown as banner when set), exit_profiles.swap_history, trades[]",
+  "label": "",
+  "format": "",
+  "status": "dropped: not needed on phone / banner only"
+ },
+ {
+  "screen": "UOA",
+  "source": "status.enabled / armed_n / confirmed_n / open_n",
+  "label": "Scanner · Armed · Confirmed · Open",
+  "format": "On/Off · counts",
+  "status": "shown"
+ },
+ {
+  "screen": "UOA",
+  "source": "as_run.mid.net / win_rate",
+  "label": "At mid (optimistic)",
+  "format": "+$8,549.48 · 51.2%",
+  "status": "shown"
+ },
+ {
+  "screen": "UOA",
+  "source": "as_run.cons.net / win_rate",
+  "label": "Buy ask, sell bid",
+  "format": "−$16,343.02 · 24.8%",
+  "status": "shown"
+ },
+ {
+  "screen": "UOA",
+  "source": "profiles[].cons.net / n",
+  "label": "ask-to-bid net, trades",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "UOA",
+  "source": "profiles[].mid.net",
+  "label": "At mid",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "UOA",
+  "source": "profiles[].mid_limit.fill_rate",
+  "label": "Mid-limit fills",
+  "format": "5.8%",
+  "status": "shown"
+ },
+ {
+  "screen": "UOA",
+  "source": "profiles[].mid_limit.missed_winners_usd",
+  "label": "Missed winners",
+  "format": "$10,225",
+  "status": "shown"
+ },
+ {
+  "screen": "UOA",
+  "source": "by_symbol[] (index only)",
+  "label": "By symbol row",
+  "format": "symbol · n · win % · net ask-to-bid",
+  "status": "shown"
+ },
+ {
+  "screen": "UOA",
+  "source": "by_day[].mid.net",
+  "label": "Daily net at mid (bar chart)",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "UOA",
+  "source": "open[], trades[] rows with non-index symbols, today_stats (all zero)",
+  "label": "",
+  "format": "",
+  "status": "dropped: index universe; empty today"
+ },
+ {
+  "screen": "P&L",
+  "source": "metrics.cats.*.mid_1c.net",
+  "label": "Net P&L (1 contract)",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "P&L",
+  "source": "n",
+  "label": "Trades",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "P&L",
+  "source": "win_rate",
+  "label": "Win rate",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "P&L",
+  "source": "profit_factor",
+  "label": "Profit factor",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "P&L",
+  "source": "expectancy",
+  "label": "Per trade",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "P&L",
+  "source": "max_dd",
+  "label": "Max drawdown",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "P&L",
+  "source": "metrics.cats.*.mid / cons (split-position)",
+  "label": "",
+  "format": "",
+  "status": "dropped: 1-contract rule: only *_1c fields are shown"
+ },
+ {
+  "screen": "Learning",
+  "source": "journal.overall[0].hit_rate / wins / graded / targets / stops",
+  "label": "Idea hit rate",
+  "format": "30.5% ring",
+  "status": "shown"
+ },
+ {
+  "screen": "Learning",
+  "source": "score_by_source[].key / hit_rate / graded",
+  "label": "By source row",
+  "format": "Live watcher 67% · 3 graded",
+  "status": "shown"
+ },
+ {
+  "screen": "Learning",
+  "source": "score_by_symbol[] (index only)",
+  "label": "By symbol row",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Learning",
+  "source": "replay_score_by_type[].dir_ok_30m",
+  "label": "Right direction after 30 min",
+  "format": "bar + %",
+  "status": "shown"
+ },
+ {
+  "screen": "Learning",
+  "source": "replay_note",
+  "label": "Replay footnote",
+  "format": "text",
+  "status": "shown"
+ },
+ {
+  "screen": "Learning",
+  "source": "docs.brief.md",
+  "label": "Latest brief",
+  "format": "native markdown; file names and box paths stripped",
+  "status": "shown"
+ },
+ {
+  "screen": "Learning",
+  "source": "docs.brief.mtime",
+  "label": "Updated",
+  "format": "Thu 11/19 · 8:46 AM ET",
+  "status": "shown"
+ },
+ {
+  "screen": "Learning",
+  "source": "journal.ideas[] non-index symbols, avg_pnl (option $ per share)",
+  "label": "",
+  "format": "",
+  "status": "dropped: index universe; avg_pnl_pct used instead where shown"
+ },
+ {
+  "screen": "Research",
+  "source": "n_days / days[0..1] / version",
+  "label": "Sessions · From · To · Version",
+  "format": "71 · Wed 8/5 · Fri 11/20 · T176",
+  "status": "shown"
+ },
+ {
+  "screen": "Research",
+  "source": "model.folds[].auc / test_month",
+  "label": "Out-of-sample AUC by month",
+  "format": "bar per month, 0.50 baseline",
+  "status": "shown"
+ },
+ {
+  "screen": "Research",
+  "source": "model.folds[].bss",
+  "label": "Brier skill vs climatology",
+  "format": "+9.9%",
+  "status": "shown"
+ },
+ {
+  "screen": "Research",
+  "source": "early_warning[].type / excess_sd15 / excess_sd15_ci / n / ndays / base_sameday15",
+  "label": "Early warning card",
+  "format": "Drift toward flip · +1.7 pts · 95% range −2.4 to +6.6",
+  "status": "shown"
+ },
+ {
+  "screen": "Research",
+  "source": "leadlag_forward[].feat / h / y / r / p / fdr10 / sym / measure",
+  "label": "Forward link row",
+  "format": "Net-gamma change → 15-min return · r +0.025 · p 0.01",
+  "status": "shown"
+ },
+ {
+  "screen": "Research",
+  "source": "live_today.rows[].p_move30 / et / spot",
+  "label": "Chance of a big 30-min move",
+  "format": "7.0%",
+  "status": "shown"
+ },
+ {
+  "screen": "Research",
+  "source": "X, x_ratio, X_alt, qqq_threshold_compare, raw_vs_da, leadlag_curves, by_bucket, library, coverage, findings[] (raw strings)",
+  "label": "",
+  "format": "",
+  "status": "dropped: research internals; findings strings carry engine tokens, so they are rebuilt from leadlag_forward"
+ },
+ {
+  "screen": "Belief",
+  "source": "belief.syms.SYM.regime_top",
+  "label": "Most likely regime",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Belief",
+  "source": "regime_top_confirmed",
+  "label": "Confirmed / Not confirmed yet",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Belief",
+  "source": "regime.{pin,range,trend,squeeze,waterfall}",
+  "label": "Regime odds bars",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Belief",
+  "source": "vol",
+  "label": "Volatility: Expanding / Normal / Contracting",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Belief",
+  "source": "thesis.stance / target / conf",
+  "label": "Stance · Target · Confidence",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Belief",
+  "source": "thesis.kill[].kind / level / value / why",
+  "label": "Thesis breaks if…",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Belief",
+  "source": "landing_zones.SYM.landing.median",
+  "label": "Most likely close (median)",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Belief",
+  "source": "landing.p10_p90",
+  "label": "80% landing band",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Belief",
+  "source": "landing.top[]",
+  "label": "Top landing buckets",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Belief",
+  "source": "range_30m",
+  "label": "Likely range, next 30 min",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Belief",
+  "source": "range_60m",
+  "label": "Likely range, next 60 min",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Belief",
+  "source": "defense.SYM.ladder[].k / side / label / score / gex",
+  "label": "Level defense row",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Belief",
+  "source": "defense.flow.n_events",
+  "label": "Flow events, last 15 min",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Belief",
+  "source": "t226_status.tradier",
+  "label": "Quote feed",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Belief",
+  "source": "t226_status.llm",
+  "label": "Reasoner",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Belief",
+  "source": "t226_status.flow_budget",
+  "label": "Flow budget",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Belief",
+  "source": "remaining_range_im",
+  "label": "Range left today (× implied move)",
+  "format": "e.g. 0.6×; row hidden while null",
+  "status": "shown"
+ },
+ {
+  "screen": "Belief",
+  "source": "regime_top_raw, regime_shift, regime_forecast, trend_confirmed, trend_flags, calib, touch{} (all 0.0), c{} defense components",
+  "label": "",
+  "format": "",
+  "status": "dropped: null / diagnostic only"
+ },
+ {
+  "screen": "Review",
+  "source": "review.happened.SYM.label / move / close",
+  "label": "What happened: day type · range · close",
+  "format": "Mixed · ±1.88 · 739.79",
+  "status": "shown"
+ },
+ {
+  "screen": "Review",
+  "source": "review.hypotheses.n / pass / fail",
+  "label": "Hypotheses graded (pass / fail / void)",
+  "format": "split bar",
+  "status": "shown"
+ },
+ {
+  "screen": "Review",
+  "source": "gameplan.templates.SYM",
+  "label": "Game plan template",
+  "format": "Positive-gamma pin",
+  "status": "shown"
+ },
+ {
+  "screen": "Review",
+  "source": "gameplan.note",
+  "label": "Weak prior footnote",
+  "format": "rewritten copy",
+  "status": "shown"
+ },
+ {
+  "screen": "Review",
+  "source": "review_hist.landing.all.coverage_p10_p90 / dir_hit / dir_calls / brier / brier_base",
+  "label": "Landing band coverage · Direction hit rate · Brier score",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Review",
+  "source": "review_hist.llm.usd_booked / reviews",
+  "label": "Review cost",
+  "format": "$0.24",
+  "status": "shown"
+ },
+ {
+  "screen": "Review",
+  "source": "gameplan.discord_post, feed_to_entry, landing_hit{}, anchor_hurt{}, gameplan_invalidated, event",
+  "label": "",
+  "format": "",
+  "status": "dropped: flags shown only as the Weak prior badge / banner"
+ },
+ {
+  "screen": "Book",
+  "source": "shadow / forward_sessions / ready_for_review / seal.days",
+  "label": "Mode · Forward days · Ready · Sealed",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Book",
+  "source": "regimes.KEY.state / variants / status_counts",
+  "label": "Regime row",
+  "format": "Negative-gamma trend · 39 variants · No edge yet",
+  "status": "shown"
+ },
+ {
+  "screen": "Book",
+  "source": "questions[0].question / regime / day",
+  "label": "Open question card",
+  "format": "text",
+  "status": "shown"
+ },
+ {
+  "screen": "Book",
+  "source": "audit[].vid / regime / from_status / to_status / ts_ms",
+  "label": "Recent change row",
+  "format": "Forward testing → Retired",
+  "status": "shown"
+ },
+ {
+  "screen": "Book",
+  "source": "execution.opra.entitlement / ready_to_promote",
+  "label": "Real-quote fills (OPRA)",
+  "format": "Not ready · Entitlement unchecked",
+  "status": "shown"
+ },
+ {
+  "screen": "Book",
+  "source": "schema, rules, grid, extension, calibration, audit_counts, seal.sha256, proposals, calib_run, taxonomy_run, graded[], changes[]",
+  "label": "",
+  "format": "",
+  "status": "dropped: build internals"
+ },
+ {
+  "screen": "Context",
+  "source": "ctx.zones.SYM.zones[].etf[0..2]",
+  "label": "Zone range (low–high, centre)",
+  "format": "728.08–728.91",
+  "status": "shown"
+ },
+ {
+  "screen": "Context",
+  "source": "zones[].rank / kind / notional / persistent",
+  "label": "Rank · Day-top zone · Size · Persistent badge",
+  "format": "$1.16B",
+  "status": "shown"
+ },
+ {
+  "screen": "Context",
+  "source": "zones.SYM.session",
+  "label": "Zone session date",
+  "format": "Fri 12/4",
+  "status": "shown"
+ },
+ {
+  "screen": "Context",
+  "source": "implied.SYM.atm_iv",
+  "label": "ATM implied vol",
+  "format": "20.1%",
+  "status": "shown"
+ },
+ {
+  "screen": "Context",
+  "source": "implied.move_session",
+  "label": "Session move",
+  "format": "±$3.98",
+  "status": "shown"
+ },
+ {
+  "screen": "Context",
+  "source": "implied.move_to_close",
+  "label": "Move to close",
+  "format": "— when null",
+  "status": "shown"
+ },
+ {
+  "screen": "Context",
+  "source": "implied.is_0dte",
+  "label": "Expiry type: Same day / Next day",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Context",
+  "source": "implied.expiry",
+  "label": "expiry date",
+  "format": "Mon 12/7",
+  "status": "shown"
+ },
+ {
+  "screen": "Context",
+  "source": "closing.SYM.spot / net_gex",
+  "label": "Closing map header",
+  "format": "728.83 · −$72.2M",
+  "status": "shown"
+ },
+ {
+  "screen": "Context",
+  "source": "closing.king / king_gex",
+  "label": "King + its gamma",
+  "format": "730 · −$18.3M",
+  "status": "shown"
+ },
+ {
+  "screen": "Context",
+  "source": "closing.call_wall / put_wall / flip",
+  "label": "Call wall · Put wall · Gamma flip",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Context",
+  "source": "activity.SYM.off_exch_pct + z_off_exch_pct",
+  "label": "Off-exchange share + sd vs 20-day norm",
+  "format": "39.0% · −0.92 sd below",
+  "status": "shown"
+ },
+ {
+  "screen": "Context",
+  "source": "activity.avg_size + z_avg_size",
+  "label": "Average trade size",
+  "format": "78 sh",
+  "status": "shown"
+ },
+ {
+  "screen": "Context",
+  "source": "activity.vwap / n_hist",
+  "label": "VWAP · history days",
+  "format": "",
+  "status": "shown"
+ },
+ {
+  "screen": "Context",
+  "source": "activity.date",
+  "label": "Tape date",
+  "format": "Fri 12/4",
+  "status": "shown"
+ },
+ {
+  "screen": "Context",
+  "source": "zones.*.fut, fut_wide, etf_wide, ratio, ratio_how, contract, map_err_bps; implied.fut; closing.fut; ratios{}",
+  "label": "",
+  "format": "",
+  "status": "dropped: futures mapping: Skeleton trades the ETFs only (questions.md)"
+ },
+ {
+  "screen": "Context",
+  "source": "constituents{} (NVDA, MSFT, AAPL…)",
+  "label": "",
+  "format": "",
+  "status": "dropped: single stocks outside the index universe (questions.md)"
+ },
+ {
+  "screen": "Context",
+  "source": "schema, display_only, gex_refresh, notes.constituents, implied.lo/hi/as_of",
+  "label": "",
+  "format": "",
+  "status": "dropped: internals or null"
+ }
+]

@@ -1,0 +1,230 @@
+name: iOS unsigned build
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-unsigned-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Parity gate
+        run: python3 scripts/check_parity.py
+
+      - name: Select Xcode
+        run: |
+          set -euo pipefail
+          ls /Applications | grep -i Xcode || true
+          SELECT="/Applications/Xcode.app"
+          LATEST="$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1 || true)"
+          if [ -n "$LATEST" ]; then SELECT="$LATEST"; fi
+          sudo xcode-select -s "$SELECT"
+          xcodebuild -version
+
+      - name: Cache XcodeGen and SwiftPM
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/bin/xcodegen
+            ~/Library/Caches/org.swift.swiftpm
+          key: xcodegen-2.44.1-${{ runner.os }}
+
+      - name: Generate the Xcode project
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
+          if [ ! -x "$HOME/.local/bin/xcodegen" ]; then
+            curl -fsSL -L -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.44.1/xcodegen.zip
+            rm -rf /tmp/xcodegen-src
+            unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen-src
+            BIN="$(find /tmp/xcodegen-src -type f -name xcodegen | head -1)"
+            cp "$BIN" "$HOME/.local/bin/xcodegen"
+            chmod +x "$HOME/.local/bin/xcodegen"
+          fi
+          export PATH="$HOME/.local/bin:$PATH"
+          xcodegen --version
+          xcodegen generate
+
+      - name: Unit tests
+        run: |
+          set -euo pipefail
+          UDID="$(python3 - << 'PY'
+          import json, subprocess, sys
+          raw = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"])
+          data = json.loads(raw)
+          best = None
+          for runtime, devices in data.get("devices", {}).items():
+              if "iOS" not in runtime:
+                  continue
+              version = runtime.rsplit("iOS-", 1)[-1].replace("-", ".")
+              parts = []
+              for piece in version.split("."):
+                  try:
+                      parts.append(int(piece))
+                  except ValueError:
+                      parts.append(0)
+              for device in devices:
+                  if not device.get("isAvailable") or "iPhone" not in device.get("name", ""):
+                      continue
+                  score = 3 if "Pro Max" in device["name"] else 1 if "Pro" in device["name"] else 0
+                  rank = (tuple(parts), score)
+                  if best is None or rank > best[0]:
+                      best = (rank, device["udid"], device["name"], version)
+          if best is None:
+              sys.exit("no iPhone simulator")
+          print(best[2], best[3], file=sys.stderr)
+          print(best[1])
+          PY
+          )"
+          rm -rf "$RUNNER_TEMP/TestResults.xcresult"
+          xcodebuild test \
+            -project NeutroGamma.xcodeproj \
+            -scheme NeutroGamma \
+            -destination "platform=iOS Simulator,id=${UDID},arch=arm64" \
+            -resultBundlePath "$RUNNER_TEMP/TestResults.xcresult" \
+            ONLY_ACTIVE_ARCH=YES \
+            ARCHS=arm64 \
+            ENABLE_TESTABILITY=YES \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            COMPILER_INDEX_STORE_ENABLE=NO
+          mkdir -p screenshots
+          python3 - << 'PY'
+          import os, shutil
+          root = os.environ["RUNNER_TEMP"] + "/TestResults.xcresult"
+          out = "screenshots"
+          magic = b"\x89PNG\r\n\x1a\n"
+          n = 0
+          for dirpath, _, files in os.walk(root):
+              for name in files:
+                  lower = name.lower()
+                  if lower.endswith(".zip") or lower.startswith("art-"):
+                      continue
+                  path = os.path.join(dirpath, name)
+                  with open(path, "rb") as handle:
+                      if handle.read(8) != magic:
+                          continue
+                  shutil.copy(path, os.path.join(out, f"{n:02d}.png"))
+                  n += 1
+          print(f"exported {n} screenshots")
+          PY
+          ls -la screenshots || true
+
+      - name: Archive unsigned Release
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project NeutroGamma.xcodeproj \
+            -scheme NeutroGamma \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/NeutroGamma.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            COMPILER_INDEX_STORE_ENABLE=NO
+          APP="$(find "$RUNNER_TEMP/NeutroGamma.xcarchive/Products" -name 'NeutroGamma.app' -type d | head -1)"
+          test -n "$APP"
+          test -d "$APP"
+          STAGE="$RUNNER_TEMP/ipa-root"
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE/Payload"
+          cp -R "$APP" "$STAGE/Payload/"
+          (cd "$STAGE" && zip -qry "$GITHUB_WORKSPACE/NeutroGamma-unsigned.ipa" Payload)
+          unzip -l NeutroGamma-unsigned.ipa | head -40
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NeutroGamma-screenshots
+          path: screenshots
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NeutroGamma-unsigned
+          path: NeutroGamma-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Attach the IPA to a GitHub Release
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('unsigned-{0}', github.run_number) }}
+          name: Neutro Gamma unsigned ${{ github.ref_type == 'tag' && github.ref_name || github.run_number }}
+          prerelease: true
+          files: NeutroGamma-unsigned.ipa
+          body: |
+            Unsigned Neutro Gamma build for AltStore or Sideloadly.
+            A free Apple ID signature lasts 7 days. Re-sign the same IPA before it expires.
+
+      - name: Zip walk screenshots
+        if: github.head_ref == 'cursor/neutro-gamma-ios-8d50' || github.ref == 'refs/heads/cursor/neutro-gamma-ios-8d50'
+        run: |
+          set -euo pipefail
+          rm -rf walk-shots
+          mkdir -p walk-shots
+          python3 - << 'PY'
+          import os, shutil
+          magic = b"\x89PNG\r\n\x1a\n"
+          n = 0
+          for name in sorted(os.listdir("screenshots")):
+              path = os.path.join("screenshots", name)
+              if not os.path.isfile(path) or name.endswith(".zip") or name.startswith("art-"):
+                  continue
+              with open(path, "rb") as handle:
+                  if handle.read(8) != magic:
+                      continue
+              shutil.copy(path, os.path.join("walk-shots", f"{n:02d}.png"))
+              n += 1
+          if n == 0:
+              raise SystemExit("no walk screenshots to publish")
+          print(f"packed {n} pngs")
+          PY
+          rm -f walk-screenshots.zip
+          (cd walk-shots && zip -qry "$GITHUB_WORKSPACE/walk-screenshots.zip" .)
+
+      - name: Publish build prerelease
+        if: github.head_ref == 'cursor/neutro-gamma-ios-8d50' || github.ref == 'refs/heads/cursor/neutro-gamma-ios-8d50'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          SHORT=$(printf '%s' "$HEAD_SHA" | cut -c1-7)
+          TAG="build-$SHORT"
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | while read -r old; do
+            case "$old" in
+              build-*)
+                if [ "$old" != "$TAG" ]; then
+                  gh release delete "$old" --yes --cleanup-tag || true
+                fi
+                ;;
+            esac
+          done
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" \
+            --prerelease \
+            --target "$HEAD_SHA" \
+            --title "Neutro Gamma $TAG" \
+            --notes "$(printf 'Unsigned IPA and walk screenshots for %s.\n\nA free Apple ID signature lasts 7 days. Re-sign the same IPA before it expires.\n' "$HEAD_SHA")" \
+            NeutroGamma-unsigned.ipa \
+            walk-screenshots.zip

@@ -1,0 +1,1 @@
+{"t226_status":{"data":{"tradier":{"tradier":"unconfigured (fallback active)","mode":"shadow","level":"ok"},"llm":{"provider":"none (deterministic fallback)","spent_usd":0.0,"calls":0,"cap_usd":2.0,"enabled":true},"flow_budget":{"calls_last_min":6,"max_per_min":60,"errors":{}},"t_ms":1795814594409},"published_at":null,"received_at":null,"schema":1}}
