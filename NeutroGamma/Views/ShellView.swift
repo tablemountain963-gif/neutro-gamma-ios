@@ -174,7 +174,11 @@ struct TickerBar: View {
                         store.setSymbol(symbol)
                     } label: {
                         HStack(spacing: 6) {
-                            Circle().fill(regimeDot(symbol)).frame(width: 6, height: 6)
+                            Circle()
+                                .fill(regimeDot(symbol))
+                                .frame(width: 6, height: 6)
+                                .accessibilityLabel(regimeTone(symbol).rawValue)
+                                .accessibilityIdentifier("regime-dot-\(symbol)")
                             Text(symbol)
                                 .font(Theme.sans(15, .semibold))
                                 .foregroundStyle(symbol == store.symbol ? NG2.goldInk : Theme.text2)
@@ -187,6 +191,7 @@ struct TickerBar: View {
                         .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityElement(children: .contain)
                 }
             }
             .padding(3)
@@ -196,10 +201,17 @@ struct TickerBar: View {
             .padding(.bottom, 8)
     }
 
-    /// Crimson when that symbol's net gamma is negative, teal otherwise.
+    private func regimeTone(_ symbol: String) -> RegimeDot.Tone {
+        let meta = store.decodePayload(MetaPayload.self, key: "meta")
+        return RegimeDot.tone(netGex: RegimeDot.netGex(in: meta, symbol: symbol))
+    }
+
     private func regimeDot(_ symbol: String) -> Color {
-        guard symbol == store.symbol else { return Theme.teal }
-        return (store.cap?.netGex ?? 0) < 0 ? Theme.crimson : Theme.teal
+        switch regimeTone(symbol) {
+        case .crimson: return Theme.crimson
+        case .teal: return Theme.teal
+        case .grey: return Theme.text3
+        }
     }
 }
 

@@ -26,6 +26,7 @@ final class WalkScreens: XCTestCase {
             if tab == "tab-live" {
                 assertHeroFeedPill(app)
                 shot(app, name: "tab-live-hero")
+                assertRegimeDots(app)
                 XCTAssertTrue(app.staticTexts["Negative 0DTE net −$36M"].waitForExistence(timeout: 2))
                 XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Delta-adjusted gamma'")).firstMatch.exists)
                 assertNoRepeatedWords(app)
@@ -67,6 +68,13 @@ final class WalkScreens: XCTestCase {
                 XCTAssertTrue(app.staticTexts["PRICE"].waitForExistence(timeout: 6))
                 XCTAssertFalse(app.staticTexts["Waiting for bars"].exists)
                 XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'the box'")).firstMatch.exists)
+                app.buttons["tab-live"].tap()
+                selectSymbol(app, "QQQ")
+                shot(app, name: "tab-qqq")
+                selectSymbol(app, "IWM")
+                shot(app, name: "tab-iwm")
+                selectSymbol(app, "SPY")
+                XCTAssertTrue(app.staticTexts["Negative 0DTE net −$36M"].waitForExistence(timeout: 6))
             }
             if tab == "tab-gamma" {
                 app.buttons["Delta-adjusted"].tap()
@@ -259,6 +267,20 @@ final class WalkScreens: XCTestCase {
         let start = max(0, hit - 12)
         let end = min(lines.count, hit + 16)
         return lines[start..<end].joined(separator: "\n")
+    }
+
+    private func assertRegimeDots(_ app: XCUIApplication) {
+        for symbol in ["SPY", "QQQ", "IWM"] {
+            let dot = app.descendants(matching: .any)["regime-dot-\(symbol)"]
+            XCTAssertTrue(dot.waitForExistence(timeout: 4), symbol)
+            XCTAssertEqual(dot.label, "crimson", "\(symbol) dot \(dot.label) does not match bundled net gamma")
+        }
+    }
+
+    private func selectSymbol(_ app: XCUIApplication, _ symbol: String) {
+        let dot = app.descendants(matching: .any)["regime-dot-\(symbol)"]
+        XCTAssertTrue(dot.waitForExistence(timeout: 4), symbol)
+        dot.tap()
     }
 
     private func assertKeyLevelSubtitlesClearTheDock(_ app: XCUIApplication) {

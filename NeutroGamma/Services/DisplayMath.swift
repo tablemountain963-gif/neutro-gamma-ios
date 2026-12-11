@@ -42,6 +42,22 @@ public enum GammaMeasureLabel {
     }
 }
 
+public enum RegimeDot {
+    public enum Tone: String { case crimson, teal, grey }
+
+    /// Crimson below zero, teal at or above zero, grey only when that symbol has no net gamma.
+    public static func tone(netGex: Double?) -> Tone {
+        guard let netGex, netGex.isFinite else { return .grey }
+        return netGex < 0 ? .crimson : .teal
+    }
+
+    /// Bundled `meta` feed, then the top bar. This is each symbol's own print, not the selected cap.
+    public static func netGex(in meta: MetaPayload?, symbol: String) -> Double? {
+        if let net = meta?.feed?.symbols?[symbol]?.netGex { return net }
+        return meta?.topbar?[symbol]?.netGex
+    }
+}
+
 public enum LabelRepeat {
     /// A content word used twice within a few tokens, as in "net −$36M net".
     public static func word(in label: String) -> String? {

@@ -18,6 +18,19 @@ final class GammaMathTests: XCTestCase {
         XCTAssertFalse(flip.contains("0DTE net"))
     }
 
+    func testRegimeDotsMatchBundledNetGamma() throws {
+        let metaStore = try load(StoreResponse.self, "data_meta")
+        let meta = try XCTUnwrap(try metaStore.payload(MetaPayload.self, key: "meta"))
+        for symbol in ["SPY", "QQQ", "IWM"] {
+            let net = try XCTUnwrap(RegimeDot.netGex(in: meta, symbol: symbol), symbol)
+            let tone = RegimeDot.tone(netGex: net)
+            XCTAssertEqual(tone, net < 0 ? .crimson : .teal, "\(symbol) \(net)")
+        }
+        XCTAssertEqual(RegimeDot.tone(netGex: nil), .grey)
+        XCTAssertEqual(RegimeDot.tone(netGex: -759_813_785), .crimson)
+        XCTAssertEqual(RegimeDot.tone(netGex: 14_000_000), .teal)
+    }
+
     func testTradeHeaderMatchesTheSelectedRows() {
         XCTAssertEqual(TradeBookHeader.net([64, -25, 32]), 71)
         XCTAssertEqual(TradeBookHeader.wins([64, -25, 32]), 2)
