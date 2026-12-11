@@ -545,14 +545,16 @@ struct GammaKpiStrip: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(Theme.sans(10, .bold)).tracking(0.6).foregroundStyle(Theme.text3)
             Text(value).font(Theme.mono(16, .semibold)).foregroundStyle(Theme.text1).lineLimit(1).minimumScaleFactor(0.7)
-            Text(note).font(Theme.sans(10)).foregroundStyle(Theme.text2).lineLimit(2)
+            Text(note)
+                .font(Theme.sans(10))
+                .foregroundStyle(Theme.text2)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier(id ?? "kpi-\(title)")
+                .accessibilityLabel(note)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(8)
         .card(14)
-        .accessibilityElement(children: .ignore)
-        .accessibilityIdentifier(id ?? "kpi-\(title)")
-        .accessibilityLabel("\(title) \(value). \(note)")
     }
 }
 

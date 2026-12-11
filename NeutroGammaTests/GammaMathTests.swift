@@ -8,11 +8,13 @@ final class GammaMathTests: XCTestCase {
         XCTAssertEqual(VolSourceLabel.implied(0.05988951863328289, isZeroDte: true), "6.0% 0DTE implied ATM IV")
         XCTAssertNotEqual(VolSourceLabel.chainNote("0DTE ATM chain IV"), VolSourceLabel.implied(0.201388133312921, isZeroDte: false))
         XCTAssertEqual(Fmt.money(-35_840_000), "−$36M")
-        XCTAssertEqual(GammaMeasureLabel.netHeadline(negative: true), "Negative 0DTE net")
-        XCTAssertEqual(GammaMeasureLabel.netAmount("−$36M"), "−$36M net")
+        XCTAssertEqual(GammaMeasureLabel.heroLine(negative: true, money: "−$36M"), "Negative 0DTE net −$36M")
+        XCTAssertNil(LabelRepeat.word(in: "Negative 0DTE net −$36M"))
+        XCTAssertEqual(LabelRepeat.word(in: "Negative 0DTE net −$36M net"), "net")
         XCTAssertEqual(GammaMeasureLabel.dagLine("−$36M"), "Delta-adjusted gamma −$36M · 0DTE only")
         let flip = GammaMeasureLabel.flipDistance("positive gamma: 5.68 above the flip (13.1 ATR)")
-        XCTAssertEqual(flip, "Flip distance · positive gamma: 5.68 above the flip (13.1 ATR)")
+        XCTAssertEqual(flip, "positive gamma: 5.68 above the flip (13.1 ATR)")
+        XCTAssertNil(LabelRepeat.word(in: flip))
         XCTAssertFalse(flip.contains("0DTE net"))
     }
 

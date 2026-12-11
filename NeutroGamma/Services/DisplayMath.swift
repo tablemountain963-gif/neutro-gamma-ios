@@ -29,14 +29,33 @@ public enum GammaMeasureLabel {
         negative ? "Negative 0DTE net" : "Positive 0DTE net"
     }
 
-    public static func netAmount(_ money: String) -> String { "\(money) net" }
+    public static func heroLine(negative: Bool, money: String) -> String {
+        "\(netHeadline(negative: negative)) \(money)"
+    }
 
     public static func dagLine(_ money: String) -> String { "Delta-adjusted gamma \(money) · 0DTE only" }
 
-    /// Gamma Map regime tile is spot versus the flip, in ATR. It is not net GEX.
+    /// Gamma Map subtitle is the flip-regime sentence. The tile title already says FLIP DISTANCE.
     public static func flipDistance(_ text: String?) -> String {
-        guard let text, !text.isEmpty else { return "Flip distance in ATR, not net GEX" }
-        return "Flip distance · \(text)"
+        guard let text, !text.isEmpty else { return "Flip distance in ATR" }
+        return text
+    }
+}
+
+public enum LabelRepeat {
+    /// A content word used twice within a few tokens, as in "net −$36M net".
+    public static func word(in label: String) -> String? {
+        let stops: Set<String> = ["the", "a", "an", "of", "to", "and", "or", "in", "on", "for", "from", "into", "so", "vs", "by", "at", "is", "it", "its"]
+        let raw = label.split(separator: " ").map { token -> String in
+            String(token).lowercased().trimmingCharacters(in: CharacterSet.letters.inverted)
+        }
+        let words = raw.enumerated().filter { !$0.element.isEmpty && $0.element.count >= 3 && !stops.contains($0.element) && $0.element.contains(where: \.isLetter) }
+        for left in words {
+            for right in words where right.offset > left.offset && right.offset - left.offset <= 3 && right.element == left.element {
+                return left.element
+            }
+        }
+        return nil
     }
 }
 

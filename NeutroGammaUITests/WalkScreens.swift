@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 final class WalkScreens: XCTestCase {
@@ -25,9 +26,10 @@ final class WalkScreens: XCTestCase {
             if tab == "tab-live" {
                 assertHeroFeedPill(app)
                 shot(app, name: "tab-live-hero")
-                XCTAssertTrue(app.staticTexts["Negative 0DTE net"].waitForExistence(timeout: 2))
-                XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' net'")).firstMatch.exists)
+                XCTAssertTrue(app.staticTexts["Negative 0DTE net −$36M"].waitForExistence(timeout: 2))
                 XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Delta-adjusted gamma'")).firstMatch.exists)
+                assertNoRepeatedWords(app)
+                assertKeyLevelSubtitlesClearTheDock(app)
                 assertLevelsClearTheDock(app)
                 let spark = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sparkline from'")).firstMatch
                 XCTAssertTrue(spark.waitForExistence(timeout: 4), "Hero sparkline missing")
@@ -36,8 +38,10 @@ final class WalkScreens: XCTestCase {
             if tab == "tab-gamma" {
                 let flip = app.descendants(matching: .any).matching(identifier: "kpi-FLIP DISTANCE").firstMatch
                 XCTAssertTrue(flip.waitForExistence(timeout: 4))
-                XCTAssertTrue(flip.label.contains("Flip distance"), flip.label)
-                XCTAssertFalse(flip.label.contains("0DTE net"), flip.label)
+                XCTAssertEqual(flip.label, "positive gamma: 5.68 above the flip (13.1 ATR)", flip.label)
+                XCTAssertFalse(flip.label.contains("…"), flip.label)
+                assertTextFits(flip, fontSize: 10)
+                assertNoRepeatedWords(app)
                 shot(app, name: "tab-gamma-kpis")
                 assertGammaCentred(app)
                 assertLadderRows(app, mode: "Net gamma")
@@ -255,6 +259,54 @@ final class WalkScreens: XCTestCase {
         let start = max(0, hit - 12)
         let end = min(lines.count, hit + 16)
         return lines[start..<end].joined(separator: "\n")
+    }
+
+    private func assertKeyLevelSubtitlesClearTheDock(_ app: XCUIApplication) {
+        let dock = app.buttons["tab-live"]
+        XCTAssertTrue(dock.waitForExistence(timeout: 4))
+        for id in ["level-flip", "level-em"] {
+            let subtitle = app.staticTexts[id]
+            XCTAssertTrue(subtitle.waitForExistence(timeout: 4), id)
+            XCTAssertLessThanOrEqual(subtitle.frame.maxY, dock.frame.minY, "\(id) subtitle \(subtitle.label) \(subtitle.frame) sits under \(dock.frame)")
+            assertTextFits(subtitle, fontSize: 11)
+        }
+    }
+
+    private func assertTextFits(_ element: XCUIElement, fontSize: CGFloat, file: StaticString = #file, line: UInt = #line) {
+        let label = element.label
+        XCTAssertFalse(label.contains("…") || label.hasSuffix("..."), "Truncated subtitle: \(label)", file: file, line: line)
+        let width = element.frame.width
+        guard width > 8 else { return }
+        let rect = (label as NSString).boundingRect(
+            with: CGSize(width: width, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading],
+            attributes: [.font: UIFont.systemFont(ofSize: fontSize)],
+            context: nil
+        )
+        XCTAssertLessThanOrEqual(rect.height, element.frame.height + 6, "\(label) needs \(rect.height) pt in \(element.frame)", file: file, line: line)
+    }
+
+    private func assertNoRepeatedWords(_ app: XCUIApplication, file: StaticString = #file, line: UInt = #line) {
+        let labels = app.staticTexts.allElementsBoundByIndex.map(\.label) + app.buttons.allElementsBoundByIndex.map(\.label)
+        let hits = labels.compactMap { label -> String? in
+            guard let word = repeatedWord(in: label) else { return nil }
+            return "\(word) in \(label)"
+        }
+        XCTAssertEqual(hits.count, 0, hits.joined(separator: " | "), file: file, line: line)
+    }
+
+    private func repeatedWord(in label: String) -> String? {
+        let stops: Set<String> = ["the", "a", "an", "of", "to", "and", "or", "in", "on", "for", "from", "into", "so", "vs", "by", "at", "is", "it", "its"]
+        let raw = label.split(separator: " ").map { token -> String in
+            String(token).lowercased().trimmingCharacters(in: CharacterSet.letters.inverted)
+        }
+        let words = raw.enumerated().filter { !$0.element.isEmpty && $0.element.count >= 3 && !stops.contains($0.element) && $0.element.contains(where: \.isLetter) }
+        for left in words {
+            for right in words where right.offset > left.offset && right.offset - left.offset <= 3 && right.element == left.element {
+                return left.element
+            }
+        }
+        return nil
     }
 
     private func assertLevelsClearTheDock(_ app: XCUIApplication) {

@@ -76,7 +76,7 @@ struct LiveMapView: View {
     }
 
     private func hero(_ proxy: ScrollViewProxy) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
@@ -111,6 +111,7 @@ struct LiveMapView: View {
                 .foregroundStyle(Theme.text1)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
+                .padding(.vertical, -4)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(store.dayChange.headline)
                     .font(Theme.mono(15, .semibold))
@@ -173,18 +174,15 @@ struct LiveMapView: View {
             : "Dealers are long gamma: they lean against moves, so price tends to pin."
         return HStack(alignment: .top, spacing: 10) {
             RoundedRectangle(cornerRadius: 2).fill(tone).frame(width: 3)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(GammaMeasureLabel.netHeadline(negative: negative))
-                        .font(Theme.sans(16, .semibold)).foregroundStyle(tone)
-                    Text(GammaMeasureLabel.netAmount(Fmt.money(net))).font(Theme.mono(16, .semibold)).foregroundStyle(tone)
-                }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(GammaMeasureLabel.heroLine(negative: negative, money: Fmt.money(net)))
+                    .font(Theme.sans(16, .semibold)).foregroundStyle(tone)
                 Text(sentence).font(Theme.sans(13)).foregroundStyle(Theme.text2)
                 Text(GammaMeasureLabel.dagLine(Fmt.money(store.cap?.netDa)))
                     .font(Theme.sans(12)).foregroundStyle(Theme.text3)
             }
         }
-        .padding(12)
+        .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(tone.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
@@ -314,24 +312,26 @@ struct LiveMapView: View {
 
     private func levelTile(_ title: String, _ level: Double?, gex: Double?, tint: Color, scroll: String?, extra: String? = nil, valueText: String? = nil, id: String? = nil) -> some View {
         Button { if let scroll { store.focus(scroll) } } label: {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(Theme.sans(10, .bold)).tracking(0.6).foregroundStyle(tint)
                 Text(valueText ?? (level.map { Fmt.px($0, 0) } ?? "—"))
-                    .font(Theme.mono(22, .semibold)).foregroundStyle(Theme.text1).lineLimit(1).minimumScaleFactor(0.6)
+                    .font(Theme.mono(20, .semibold)).foregroundStyle(Theme.text1).lineLimit(1).minimumScaleFactor(0.6)
                 if let level, let spot = store.displaySpot {
                     let distance = "\(Fmt.sgn(level - spot)) from spot"
                     let line = gex.map { "\(Fmt.money($0)) · \(distance)" } ?? (extra.map { "\($0) · \(distance)" } ?? distance)
-                    Text(line).font(Theme.sans(11)).foregroundStyle(Theme.text3).lineLimit(2)
+                    Text(line).font(Theme.sans(11)).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier(id ?? "level-\(title)")
                 } else if let extra {
-                    Text(extra).font(Theme.sans(11)).foregroundStyle(Theme.text3).lineLimit(2)
+                    Text(extra).font(Theme.sans(11)).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier(id ?? "level-\(title)")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(12)
+            .padding(8)
             .card(14)
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier(id ?? "level-\(title)")
+        .accessibilityElement(children: .contain)
     }
 
     private func levelRow(_ name: String, _ value: String, _ level: Double?, _ scroll: String?) -> some View {
