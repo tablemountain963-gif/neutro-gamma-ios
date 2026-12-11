@@ -117,7 +117,7 @@ jobs:
                       shutil.copy(path, os.path.join(out, f"{n:02d}-{name}"))
                       n += 1
                       continue
-                  kind = subprocess.run(["file", "-b", path], capture_output=True, text=True).stdout
+                  kind = subprocess.run(["file", "-b", path], capture_output=True).stdout.decode("utf-8", "replace")
                   if "PNG image" in kind:
                       shutil.copy(path, os.path.join(out, f"{n:02d}.png"))
                       n += 1
@@ -182,17 +182,23 @@ jobs:
         if: github.head_ref == 'cursor/neutro-gamma-ios-8d50' || github.ref == 'refs/heads/cursor/neutro-gamma-ios-8d50'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
           SHORT=$(printf '%s' "$HEAD_SHA" | cut -c1-7)
           TAG="build-$SHORT"
           PARENT=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}" --jq '.parents[0].sha')
+          # Keep the recorded 857aa8f prerelease while the workflow that publishes it is landing.
+          KEEP_RECORDED=0
+          if [ "$PARENT" = "857aa8f26cdedcbb3e098e6d7a474e9677aac94d" ] || [ "$PARENT" = "2cfecef555c283697cbe99cdf61cb8fca4addea4" ]; then
+            KEEP_RECORDED=1
+          fi
           KEEP=build-857aa8f
           gh release list --limit 100 --json tagName --jq '.[].tagName' | while read -r old; do
             case "$old" in
               build-*)
-                if [ "$old" != "$TAG" ] && { [ "$PARENT" != "857aa8f26cdedcbb3e098e6d7a474e9677aac94d" ] || [ "$old" != "$KEEP" ]; }; then
+                if [ "$old" != "$TAG" ] && { [ "$KEEP_RECORDED" != "1" ] || [ "$old" != "$KEEP" ]; }; then
                   gh release delete "$old" --yes --cleanup-tag || true
                 fi
                 ;;
@@ -214,15 +220,19 @@ jobs:
       contents: write
       actions: read
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
       - name: Publish the 857aa8f walk from its green run
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           PARENT=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}" --jq '.parents[0].sha')
-          if [ "$PARENT" != "857aa8f26cdedcbb3e098e6d7a474e9677aac94d" ]; then
-            echo "Recorded review build is only published from the commit that introduces this workflow."
+          if [ "$PARENT" != "857aa8f26cdedcbb3e098e6d7a474e9677aac94d" ] && [ "$PARENT" != "2cfecef555c283697cbe99cdf61cb8fca4addea4" ]; then
+            echo "Recorded review build is only published while this workflow is landing."
             exit 0
           fi
           rm -rf recorded recorded-shots
