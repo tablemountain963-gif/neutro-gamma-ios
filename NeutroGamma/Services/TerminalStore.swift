@@ -138,8 +138,8 @@ final class TerminalStore {
     private var tickJSON: JSONValue?
     private var storeJSON: [String: JSONValue] = [:]
     private var loadedStoreKeys: Set<String> = []
-    private var haveCap: Millis = 0
-    private var haveHist: Millis = 0
+    private var haveCapBySymbol: [String: Millis] = [:]
+    private var haveHistBySymbol: [String: Millis] = [:]
     private var lastTickAt = Date.distantPast
     private var lastGmapAt = Date.distantPast
     private var lastStoreAt = Date.distantPast
@@ -163,6 +163,8 @@ final class TerminalStore {
         baseURL = resolvedURL
         if defaults.object(forKey: "demoMode") != nil {
             demoMode = defaults.bool(forKey: "demoMode")
+        } else if let saved = KeychainStore.readPassword(), !saved.isEmpty {
+            demoMode = false
         }
         if let raw = defaults.string(forKey: "demoTape"), let tape = DemoTape(rawValue: raw) { demoTape = tape }
         barScale = .sqrt
@@ -192,7 +194,35 @@ final class TerminalStore {
         UserDefaults.standard.set(on, forKey: "demoMode")
         failures = 0
         banner = nil
-        if on { loadDemo() }
+        if on {
+            loadDemo()
+        } else {
+            resetLiveState()
+            Task { await pageChanged(); await forceRefresh() }
+        }
+    }
+
+    /// Drops the capture, map, bars, and fetch clocks so a symbol change cannot keep the previous book.
+    func resetLiveState() {
+        tick = nil
+        cap = nil
+        hist = nil
+        gmap = nil
+        bars = nil
+        symbolState = nil
+        tickJSON = nil
+        storeJSON = [:]
+        loadedStoreKeys = []
+        haveCapBySymbol = [:]
+        haveHistBySymbol = [:]
+        lastTickAt = .distantPast
+        lastGmapAt = .distantPast
+        lastStoreAt = .distantPast
+        lastLeaderAt = .distantPast
+        sessionHigh = nil
+        sessionLow = nil
+        didTryGrid = false
+        apply()
     }
 
     func setTape(_ tape: DemoTape) {
@@ -206,12 +236,15 @@ final class TerminalStore {
         guard IndexBook.contains(cleaned) else { return }
         symbol = cleaned
         UserDefaults.standard.set(cleaned, forKey: "symbol")
-        haveCap = 0
-        haveHist = 0
         didTryGrid = false
         previousSpot = nil
         FeedbackEngine.shared.selection()
-        if demoMode { loadDemo() }
+        if demoMode {
+            loadDemo()
+        } else {
+            resetLiveState()
+            Task { await pageChanged(); await forceRefresh() }
+        }
     }
 
     func setScale(_ scale: BarScale) {
@@ -379,7 +412,7 @@ final class TerminalStore {
 
     var displaySpot: Double? {
         if viewingHistory { return activeFrame?.spot }
-        return tick?.spots[symbol]?.p ?? cap?.spot ?? gmap?.spot
+        return tick?.spots[symbol]?.p ?? cap?.spot ?? activeGmap?.spot
     }
 
     var captureLabel: String {
@@ -416,7 +449,7 @@ final class TerminalStore {
             await fetchTick()
             lastTickAt = Date()
         }
-        if page.isGamma, force || now.timeIntervalSince(lastGmapAt) >= plan.gmap {
+        if page.isLiveChannel, force || now.timeIntervalSince(lastGmapAt) >= plan.gmap {
             await fetchGmap()
             lastGmapAt = Date()
         }
@@ -434,19 +467,21 @@ final class TerminalStore {
     }
 
     private func fetchTick() async {
+        let requested = symbol
         do {
-            let (response, raw) = try await client.tickPayload(symbol: symbol, haveCap: haveCap, haveHist: haveHist == 0 ? 0 : haveHist)
+            let (response, raw) = try await client.tickPayload(symbol: requested, haveCap: haveCapBySymbol[requested] ?? 0, haveHist: haveHistBySymbol[requested] ?? 0)
+            guard LiveIngest.keepsResponse(requested: requested, selected: symbol) else { return }
             tick = response.tick
             serverTs = response.serverTs
             recvAt = millisNow()
             tickJSON = try? JSONDecoder().decode(JSONValue.self, from: raw)
-            if let cap = response.cap {
+            if let cap = response.cap, LiveIngest.keepsCapture(capSymbol: cap.symbol, requested: requested) {
                 self.cap = cap
-                haveCap = cap.capturedAt
+                haveCapBySymbol[requested] = cap.capturedAt
             }
-            if let hist = response.hist {
+            if let hist = response.hist, LiveIngest.keepsHist(histSymbol: hist.sym, requested: requested) {
                 self.hist = hist
-                haveHist = hist.t ?? haveHist
+                if let stamp = hist.t { haveHistBySymbol[requested] = stamp }
             }
             if cap == nil, !didTryGrid, MarketCalendar.sessionOf(Date()) == .rth {
                 didTryGrid = true
@@ -475,8 +510,11 @@ final class TerminalStore {
     }
 
     private func fetchGmap() async {
+        let requested = symbol
         do {
-            gmap = try await client.gmap(symbol: symbol)
+            let map = try await client.gmap(symbol: requested)
+            guard LiveIngest.keepsGmap(gmapSymbol: map.symbol, selected: symbol), requested == symbol else { return }
+            gmap = map
             failures = 0
             apply()
         } catch let error as NeutroError {
@@ -603,17 +641,20 @@ final class TerminalStore {
         positions = OpenPositionsSummary.make(tick: tick)
         telemetry = TelemetryHeader.make(tick: tick, serverTs: serverTs, recvAt: recvAt, cap: cap, meta: decodePayload(MetaPayload.self, key: "meta"), leader: leader, now: millisNow())
         dayChange = DayChange.resolve(spot: spot, quotedChange: tick?.spots[symbol]?.chg, raw: tickJSON.flatMap { try? JSONEncoder().encode($0) }, dashboardPrior: demoMode ? dashboardPrior : nil)
+        let map = activeGmap
         let gmapMatches = gmapMatchesSpot(spot)
         var chain: Double?
         if let stateSpot = state?.spot, let spot, spot != 0, abs(spot - stateSpot) / spot < 0.005 {
             chain = state?.zeroGamma
         }
-        let repriced = gmapMatches ? gmap?.levels?.flip : nil
-        quotedFlip = QuotedFlip.resolve(repriced: repriced, cumulative: cap?.flip, chain: chain, source: repriced == nil ? nil : gmap?.flipSrc)
+        let repriced = gmapMatches ? map?.levels?.flip : nil
+        let primary = LiveFlipChoice.tilePrimary(demo: demoMode, repriced: repriced, capFlip: cap?.flip)
+        let source = repriced != nil ? map?.flipSrc : (primary != nil && repriced == nil ? (cap?.flipSrc ?? "0DTE cumulative") : nil)
+        quotedFlip = QuotedFlip(primary: primary, primaryIsRepriced: repriced != nil, cumulative: cap?.flip, chain: chain, source: source)
         emStraddle = nil
         emIsExample = false
-        if gmapMatches, let straddle = gmap?.straddle, let spot, ExpectedMove.isValid(straddle), straddle < spot * 0.2,
-           ExpectedMove.isFresh(capturedAt: gmap?.capturedAt, now: millisNow()) {
+        if gmapMatches, let straddle = map?.straddle, let spot, ExpectedMove.isValid(straddle), straddle < spot * 0.2,
+           ExpectedMove.isFresh(capturedAt: map?.capturedAt, now: millisNow()) {
             emStraddle = straddle
             emIsExample = abs(straddle - ExpectedMove.exampleStraddle) < 0.02
         }
@@ -623,8 +664,13 @@ final class TerminalStore {
         writeWidget(spot: spot)
     }
 
+    var activeGmap: GmapResponse? {
+        guard let gmap, LiveIngest.keepsGmap(gmapSymbol: gmap.symbol, selected: symbol) else { return nil }
+        return gmap
+    }
+
     private func gmapMatchesSpot(_ spot: Double?) -> Bool {
-        guard let gmap, let spot, spot != 0 else { return false }
+        guard let gmap = activeGmap, let spot, spot != 0 else { return false }
         // The spec tape (722.45) and the Dec 8 map (724.71) are the same session.
         // A 0.15% gate hid that map's flip and left the FLIP pill as "—".
         return abs(gmap.spot - spot) / spot < 0.004
@@ -674,7 +720,15 @@ final class TerminalStore {
             sourceFlip = frame.flip
         } else {
             sourceCap = cap
-            sourceFlip = gmapMatches ? gmap?.levels?.flip : nil
+            if gmapMatches {
+                sourceFlip = activeGmap?.levels?.flip
+            } else if let spot, let rows = cap?.chart {
+                let years = GammaMath.yearsToClose(closeMs: activeGmap?.closeMs ?? MarketCalendar.nextCloseMillis(), now: millisNow())
+                let iv = activeGmap?.ivTouch ?? activeGmap?.iv ?? symbolState?.impliedMove?.zero?.atmIv ?? 0
+                sourceFlip = GammaMath.repricedFlip(rows: rows, spot: spot, iv: iv, years: years)
+            } else {
+                sourceFlip = nil
+            }
         }
         guard let sourceCap, let spot else {
             ladder = nil
@@ -687,9 +741,9 @@ final class TerminalStore {
             return
         }
         let wall = millisNow()
-        let publishedClose = gmap?.closeMs
+        let publishedClose = activeGmap?.closeMs
         let close = (publishedClose ?? 0) > wall ? publishedClose : MarketCalendar.nextCloseMillis()
-        let iv = gmap?.ivTouch ?? gmap?.iv ?? symbolState?.impliedMove?.zero?.atmIv
+        let iv = activeGmap?.ivTouch ?? activeGmap?.iv ?? symbolState?.impliedMove?.zero?.atmIv
         let em = gmapMatches ? emStraddle : nil
         let built = GammaStrikeRow.build(
             cap: sourceCap, spot: spot,

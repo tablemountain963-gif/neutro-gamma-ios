@@ -404,7 +404,7 @@ struct NodeHeatmap: View {
         if let hist = store.hist, hist.cols.count > 1 {
             return HeatFrame(strikes: hist.strikes, times: hist.cols.map(\.t), spots: hist.cols.map(\.spot), values: hist.cols.map(\.g)).windowed(around: store.displaySpot)
         }
-        if let heat = store.gmap?.heat, heat.times.count > 1 {
+        if let heat = store.activeGmap?.heat, heat.times.count > 1 {
             return HeatFrame(strikes: heat.strikes, times: heat.times, spots: heat.spot, values: heat.gex).windowed(around: store.displaySpot)
         }
         return nil
@@ -515,38 +515,38 @@ struct GammaKpiStrip: View {
     }
 
     private var regimeValue: String {
-        guard let regime = store.gmap?.flipRegime, let atr = regime.atr else { return "—" }
+        guard let regime = store.activeGmap?.flipRegime, let atr = regime.atr else { return "—" }
         return String(format: "%+.1f ATR", atr)
     }
 
-    private var regimeNote: String { GammaMeasureLabel.flipDistance(store.gmap?.flipRegime?.text) }
+    private var regimeNote: String { GammaMeasureLabel.flipDistance(store.activeGmap?.flipRegime?.text) }
 
     private var driftValue: String {
-        guard let mig = store.gmap?.kingDrift?.mig else { return "—" }
+        guard let mig = store.activeGmap?.kingDrift?.mig else { return "—" }
         return Fmt.sgn(mig)
     }
 
     private var driftNote: String {
-        guard let drift = store.gmap?.kingDrift else { return "Needs 15 minutes of captures" }
+        guard let drift = store.activeGmap?.kingDrift else { return "Needs 15 minutes of captures" }
         return "\(Fmt.px(drift.knRef, 0)) → \(Fmt.px(drift.kn, 0)) · \(drift.rel ?? "drift")"
     }
 
     private var ivValue: String {
-        guard let iv = store.gmap?.iv else { return "—" }
+        guard let iv = store.activeGmap?.iv else { return "—" }
         return String(format: "%.1f%%", iv * 100)
     }
 
     private var atmNote: String {
-        return VolSourceLabel.chainNote(store.gmap?.ivSrc)
+        return VolSourceLabel.chainNote(store.activeGmap?.ivSrc)
     }
 
     private var emValue: String {
-        guard let em = store.gmap?.em1sd else { return "—" }
+        guard let em = store.activeGmap?.em1sd else { return "—" }
         return "±\(Fmt.px(em))"
     }
 
     private var straddleNote: String {
-        guard let straddle = store.gmap?.straddle else { return "1σ to the close" }
+        guard let straddle = store.activeGmap?.straddle else { return "1σ to the close" }
         return "Straddle ±\(Fmt.px(straddle))"
     }
 

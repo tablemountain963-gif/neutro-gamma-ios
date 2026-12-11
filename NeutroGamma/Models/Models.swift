@@ -814,6 +814,35 @@ public enum GammaMath {
     public struct KV { public let k: Double, v: Double; public init(k: Double, v: Double) { self.k = k; self.v = v } }
     public struct Levels: Equatable, Sendable { public var flip: Double?, king: Double?, kingG: Double?, floor: Double?, ceiling: Double? }
 
+    /// maptools.ts re-priced flip. Nil unless time to the close is at least 15 minutes.
+    /// Positions are strike GEX divided by Black-Scholes gamma at each trial spot, then the cumulative crossing nearest spot.
+    public static func repricedFlip(rows: [ChartRow], spot: Double, iv: Double, years: Double) -> Double? {
+        let minimum = 15.0 * 60 / (365 * 86400)
+        guard spot > 0, iv > 0, years >= minimum else { return nil }
+        var best: (distance: Double, flip: Double)?
+        for step in -100...100 {
+            let trial = spot * (1 + 0.0005 * Double(step))
+            var weights: [KV] = []
+            for row in rows {
+                guard let gex = row.gex, let gamma = bsGamma(spot: trial, strike: row.k, iv: iv, years: years), gamma != 0 else { continue }
+                weights.append(KV(k: row.k, v: gex / (gamma * trial * trial)))
+            }
+            guard let flip = cumFlip(weights, spot: trial, maxd: trial * 0.05) else { continue }
+            let distance = abs(flip - spot)
+            if best == nil || distance < best!.distance { best = (distance, flip) }
+        }
+        return best?.flip
+    }
+
+    static func bsGamma(spot: Double, strike: Double, iv: Double, years: Double) -> Double? {
+        guard spot > 0, strike > 0, iv > 0, years > 0 else { return nil }
+        let root = iv * years.squareRoot()
+        let d1 = log(spot / strike) / root + 0.5 * root
+        let density = exp(-0.5 * d1 * d1) / (2 * Double.pi).squareRoot()
+        let gamma = density / (spot * root)
+        return gamma.isFinite && gamma > 0 ? gamma : nil
+    }
+
     /// maptools.ts:99 cumFlip — cumulative 0DTE gamma, zero crossing nearest spot within maxd (linear interpolation between strikes).
     public static func cumFlip(_ rows: [KV], spot: Double, maxd: Double) -> Double? {
         var cum = 0.0, prev: Double? = nil, best: Double? = nil

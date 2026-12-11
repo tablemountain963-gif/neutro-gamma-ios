@@ -204,8 +204,8 @@ struct GammaMapView: View {
     }
 
     private var replayKingLabel: String {
-        guard let when = store.viewingHistory ? store.activeFrame?.capturedAt : store.gmap?.trail.last?.t else { return "" }
-        guard let point = store.gmap?.trail.min(by: { abs($0.t - when) < abs($1.t - when) }), let king = point.king else { return "" }
+        guard let when = store.viewingHistory ? store.activeFrame?.capturedAt : store.activeGmap?.trail.last?.t else { return "" }
+        guard let point = store.activeGmap?.trail.min(by: { abs($0.t - when) < abs($1.t - when) }), let king = point.king else { return "" }
         return "king \(Fmt.px(king, 0))"
     }
 
@@ -418,12 +418,12 @@ struct GammaMapView: View {
     }
 
     private var ladderLines: [String] {
-        guard let text = store.gmap?.ladder?.text, !text.isEmpty else { return [] }
+        guard let text = store.activeGmap?.ladder?.text, !text.isEmpty else { return [] }
         return text.split(separator: " · ").map { String($0) }
     }
 
     private var touchLines: [TouchLine] {
-        (store.gmap?.touch ?? []).enumerated().map { index, row in
+        (store.activeGmap?.touch ?? []).enumerated().map { index, row in
             TouchLine(id: index, name: row.name?.capitalized ?? "Level", price: Fmt.px(row.level, 0), touch: percent(row.touch, "touch"), close: percent(row.closeBeyond, "close"))
         }
     }
@@ -467,7 +467,7 @@ struct GammaMapView: View {
                 Text(line).font(Theme.mono(13)).foregroundStyle(Theme.text1)
             }
         }
-        if let strike = store.gmap?.gate?.k {
+        if let strike = store.activeGmap?.gate?.k {
             Text("Gate \(Fmt.px(strike, 0)) is the first large node between price and the King.")
                 .font(Theme.sans(12)).foregroundStyle(Theme.text2)
         }

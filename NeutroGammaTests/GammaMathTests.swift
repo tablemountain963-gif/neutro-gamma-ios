@@ -18,6 +18,47 @@ final class GammaMathTests: XCTestCase {
         XCTAssertFalse(flip.contains("0DTE net"))
     }
 
+    @MainActor
+    func testResetLiveStateDropsThePreviousBook() {
+        let store = TerminalStore()
+        store.setDemo(true)
+        XCTAssertNotNil(store.cap)
+        XCTAssertNotNil(store.tick)
+        store.setDemo(false)
+        XCTAssertFalse(store.demoMode)
+        XCTAssertNil(store.tick)
+        XCTAssertNil(store.cap)
+        XCTAssertNil(store.hist)
+        XCTAssertNil(store.gmap)
+        XCTAssertNil(store.bars)
+        store.setDemo(true)
+        XCTAssertNotNil(store.cap)
+        store.setDemo(false)
+        store.setSymbol("QQQ")
+        XCTAssertEqual(store.symbol, "QQQ")
+        XCTAssertNil(store.cap)
+        XCTAssertNil(store.gmap)
+    }
+
+    func testLiveIngestDropsTheWrongSymbol() {
+        XCTAssertFalse(LiveIngest.keepsResponse(requested: "SPY", selected: "QQQ"))
+        XCTAssertTrue(LiveIngest.keepsResponse(requested: "QQQ", selected: "QQQ"))
+        XCTAssertFalse(LiveIngest.keepsCapture(capSymbol: "SPY", requested: "QQQ"))
+        XCTAssertTrue(LiveIngest.keepsCapture(capSymbol: "QQQ", requested: "QQQ"))
+        XCTAssertFalse(LiveIngest.keepsHist(histSymbol: "IWM", requested: "QQQ"))
+        XCTAssertTrue(LiveIngest.keepsHist(histSymbol: nil, requested: "QQQ"))
+        XCTAssertFalse(LiveIngest.keepsGmap(gmapSymbol: "SPY", selected: "QQQ"))
+        XCTAssertTrue(LiveIngest.keepsGmap(gmapSymbol: "QQQ", selected: "QQQ"))
+    }
+
+    func testLiveFlipKeepsDemoQQQWaitingAndUsesTheCaptureWhenLive() {
+        XCTAssertNil(LiveFlipChoice.tilePrimary(demo: true, repriced: nil, capFlip: 641.73))
+        XCTAssertEqual(LiveFlipChoice.tilePrimary(demo: true, repriced: 719.03, capFlip: 728.37), 719.03)
+        XCTAssertEqual(LiveFlipChoice.tilePrimary(demo: false, repriced: nil, capFlip: 641.73), 641.73)
+        XCTAssertEqual(LiveFlipChoice.tilePrimary(demo: false, repriced: 719.03, capFlip: 641.73), 719.03)
+        XCTAssertNil(GammaMath.repricedFlip(rows: [], spot: 650, iv: 0.2, years: 10.0 / (365 * 86400)))
+    }
+
     func testMissingFlipCopyNamesTheReason() {
         XCTAssertEqual(FlipTileCopy.missing(cumulative: nil), "No flip in range")
         XCTAssertEqual(FlipTileCopy.missing(cumulative: 641.73), "Waiting for map")

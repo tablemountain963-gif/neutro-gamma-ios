@@ -137,6 +137,19 @@ struct StatusBar: View {
     }
 
     private var feedPill: some View {
+        let pill = feedCapsule
+        return Group {
+            if store.demoMode {
+                Button { store.showLogin = true } label: { pill }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Sign in")
+            } else {
+                pill
+            }
+        }
+    }
+
+    private var feedCapsule: some View {
         let dot = store.demoMode ? Theme.gold : (feedTitle == "Offline" ? Theme.crimson : (feedTitle == "Connecting" ? Theme.text3 : Theme.emerald))
         return HStack(spacing: 5) {
             Circle().fill(dot).frame(width: 7, height: 7)

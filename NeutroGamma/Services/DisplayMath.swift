@@ -75,6 +75,22 @@ public enum LabelRepeat {
     }
 }
 
+public enum LiveIngest {
+    public static func keepsResponse(requested: String, selected: String) -> Bool { requested == selected }
+    public static func keepsCapture(capSymbol: String, requested: String) -> Bool { capSymbol == requested }
+    public static func keepsHist(histSymbol: String?, requested: String) -> Bool { histSymbol == nil || histSymbol == requested }
+    public static func keepsGmap(gmapSymbol: String, selected: String) -> Bool { gmapSymbol == selected }
+}
+
+public enum LiveFlipChoice {
+    /// Demo keeps the Gamma Map flip only, so QQQ without a map still says "Waiting for map".
+    /// Live falls through to the capture's cumulative flip when the map is missing or drifted.
+    public static func tilePrimary(demo: Bool, repriced: Double?, capFlip: Double?) -> Double? {
+        if let repriced { return repriced }
+        return demo ? nil : capFlip
+    }
+}
+
 public enum FlipTileCopy {
     /// The tile value is the re-priced Gamma Map flip. A cumulative print is not that flip.
     public static func missing(cumulative: Double?) -> String {
