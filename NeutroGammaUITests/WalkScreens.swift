@@ -248,22 +248,34 @@ final class WalkScreens: XCTestCase {
         for id in ["level-flip", "level-em"] {
             let matches = app.descendants(matching: .any).matching(identifier: id)
             XCTAssertTrue(matches.firstMatch.waitForExistence(timeout: 6), id)
-            func shown() -> XCUIElement {
-                matches.allElementsBoundByIndex.first { $0.isHittable } ?? matches.firstMatch
+            func shown() -> XCUIElement? {
+                let all = matches.allElementsBoundByIndex
+                return all.first { $0.exists && $0.isHittable } ?? all.first { $0.exists }
             }
             var tile = shown()
-            var swipes = 0
+            var nudges = 0
             let limit = dock.frame.minY - 4
-            while swipes < 3 {
-                let clearOfDock = tile.frame.maxY <= limit
-                if tile.isHittable, clearOfDock { break }
-                if clearOfDock { scroll.swipeDown() } else { scroll.swipeUp() }
-                swipes += 1
+            while let current = tile, nudges < 4 {
+                let clearOfDock = current.frame.maxY <= limit
+                let onScreen = current.isHittable && current.frame.minY >= 160
+                if onScreen, clearOfDock { break }
+                nudge(scroll, up: current.frame.maxY > limit)
+                nudges += 1
                 tile = shown()
             }
-            XCTAssertTrue(tile.isHittable, "\(id) left the screen after \(swipes) swipes \(tile.frame)")
-            XCTAssertLessThanOrEqual(tile.frame.maxY, limit, "\(id) \(tile.frame) sits under \(dock.frame) after \(swipes) swipes")
+            XCTAssertNotNil(tile, "\(id) left the accessibility tree after \(nudges) nudges")
+            if let tile {
+                XCTAssertTrue(tile.isHittable, "\(id) left the screen after \(nudges) nudges \(tile.frame)")
+                XCTAssertLessThanOrEqual(tile.frame.maxY, limit, "\(id) \(tile.frame) sits under \(dock.frame) after \(nudges) nudges")
+            }
         }
+    }
+
+    /// A full swipeUp moves the key-level row from just under the dock to under the header.
+    private func nudge(_ scroll: XCUIElement, up: Bool) {
+        let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.58 : 0.42))
+        let end = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.42 : 0.58))
+        start.press(forDuration: 0.05, thenDragTo: end)
     }
 
     private func assertLadderRows(_ app: XCUIApplication, mode: String) {
