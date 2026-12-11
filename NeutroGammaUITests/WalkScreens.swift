@@ -70,8 +70,13 @@ final class WalkScreens: XCTestCase {
                 XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'the box'")).firstMatch.exists)
                 app.buttons["tab-live"].tap()
                 selectSymbol(app, "QQQ")
+                revealLiveTop(app, marker: "Invesco QQQ Trust")
+                XCTAssertTrue(app.staticTexts["649.97"].waitForExistence(timeout: 4))
+                XCTAssertTrue(app.staticTexts["CALL WALL"].exists)
+                XCTAssertFalse(app.staticTexts["No capture yet for QQQ"].exists)
                 shot(app, name: "tab-qqq")
                 selectSymbol(app, "IWM")
+                XCTAssertTrue(app.staticTexts["No capture yet for IWM"].waitForExistence(timeout: 4))
                 shot(app, name: "tab-iwm")
                 selectSymbol(app, "SPY")
                 XCTAssertTrue(app.staticTexts["Negative 0DTE net −$36M"].waitForExistence(timeout: 6))
@@ -279,6 +284,17 @@ final class WalkScreens: XCTestCase {
             let dot = regimeDot(app, symbol)
             XCTAssertTrue(dot.waitForExistence(timeout: 4), symbol)
             XCTAssertEqual(dot.label, "crimson", "\(symbol) dot \(dot.label) does not match bundled net gamma")
+        }
+    }
+
+    private func revealLiveTop(_ app: XCUIApplication, marker: String) {
+        let label = app.staticTexts[marker]
+        XCTAssertTrue(label.waitForExistence(timeout: 6), marker)
+        let scroll = app.scrollViews["live-scroll"].firstMatch
+        var pulls = 0
+        while pulls < 8 && label.exists && (!label.isHittable || label.frame.minY > 360) {
+            scroll.swipeDown()
+            pulls += 1
         }
     }
 

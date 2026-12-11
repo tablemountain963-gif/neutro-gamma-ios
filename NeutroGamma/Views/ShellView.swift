@@ -514,17 +514,24 @@ struct EmptyFeed: View {
     @Environment(TerminalStore.self) private var store
     var kind: String
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(spacing: 14) {
+            Image(systemName: "chart.xyaxis.line")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(Theme.goldPale)
+                .frame(width: 64, height: 64)
+                .overlay(Circle().stroke(Theme.gold.opacity(0.45), lineWidth: 1))
             Text(kind == "Live Map" ? "No capture yet for \(store.symbol)" : "\(kind) has no capture yet.")
-                .font(Theme.sans(16, .semibold)).foregroundStyle(Theme.text1)
+                .font(Theme.sans(18, .semibold)).foregroundStyle(Theme.text1)
+                .multilineTextAlignment(.center)
             Text(kind == "Live Map" ? "The first capture of the session lands at 9:30 AM ET. Levels appear here the moment it does." : (store.banner ?? "Pull to refresh, or sign in if this phone has no session."))
-                .font(Theme.sans(13)).foregroundStyle(Theme.text2)
+                .font(Theme.sans(14)).foregroundStyle(Theme.text2)
+                .multilineTextAlignment(.center)
             Button("Retry") { Task { await store.forceRefresh() } }
-                .font(Theme.sans(14, .bold)).foregroundStyle(Theme.sky)
+                .font(Theme.sans(14, .bold)).foregroundStyle(Theme.goldPale)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .frame(maxWidth: .infinity)
+        .padding(28)
+        .card(premium: true)
     }
 }
 

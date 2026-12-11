@@ -11,6 +11,7 @@ struct LiveMapView: View {
             VStack(spacing: 10) {
                 Color.clear
                     .frame(width: 0, height: 0)
+                    .id("screen-live")
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("screen-live")
                     .accessibilityIdentifier("screen-live")
@@ -42,6 +43,9 @@ struct LiveMapView: View {
                 .accessibilityHidden(true)
         }
         .refreshable { await store.forceRefresh() }
+        .onChange(of: store.symbol) { _, _ in
+            proxy.scrollTo("screen-live", anchor: .top)
+        }
         }
     }
 

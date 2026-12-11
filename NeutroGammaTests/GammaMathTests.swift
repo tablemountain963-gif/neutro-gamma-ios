@@ -18,6 +18,15 @@ final class GammaMathTests: XCTestCase {
         XCTAssertFalse(flip.contains("0DTE net"))
     }
 
+    func testBundledQQQTickFeedsTheLiveMap() throws {
+        let tick = try load(TickResponse.self, "api_tick_QQQ")
+        let cap = try XCTUnwrap(tick.cap)
+        XCTAssertEqual(cap.spot, 649.97, accuracy: 0.001)
+        XCTAssertEqual(cap.chart.count, 52)
+        XCTAssertEqual(cap.levels?.zeroDte?.callWall?.strike ?? cap.levels?.all?.callWall?.strike, 651)
+        XCTAssertGreaterThan(cap.netGex ?? 0, 0)
+    }
+
     func testRegimeDotsMatchBundledNetGamma() throws {
         let metaStore = try load(StoreResponse.self, "data_meta")
         let meta = try XCTUnwrap(try metaStore.payload(MetaPayload.self, key: "meta"))
