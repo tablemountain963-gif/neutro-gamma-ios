@@ -78,10 +78,12 @@ final class WalkScreens: XCTestCase {
                 XCTAssertFalse(app.staticTexts["No capture yet for QQQ"].exists)
                 let waiting = app.staticTexts["Waiting for bars"]
                 XCTAssertTrue(waiting.waitForExistence(timeout: 4))
+                let note = app.descendants(matching: .any)["price-empty-note"]
+                XCTAssertTrue(note.waitForExistence(timeout: 4))
+                XCTAssertEqual(note.label, "No session bars yet. Bars publish every 5 minutes.")
                 let dock = app.buttons["tab-live"]
-                let aboveDock = waiting.frame.maxY <= dock.frame.minY - 4
-                let belowDock = waiting.frame.minY >= dock.frame.maxY
-                XCTAssertTrue(aboveDock || belowDock, "Waiting for bars \(waiting.frame) is sliced by \(dock.frame)")
+                XCTAssertLessThanOrEqual(waiting.frame.maxY, dock.frame.minY - 4, "Waiting for bars \(waiting.frame) sits under \(dock.frame)")
+                XCTAssertLessThanOrEqual(note.frame.maxY, dock.frame.minY - 4, "Price note \(note.frame) sits under \(dock.frame)")
                 shot(app, name: "tab-qqq")
                 selectSymbol(app, "IWM")
                 XCTAssertTrue(app.staticTexts["No capture yet for IWM"].waitForExistence(timeout: 4))

@@ -73,12 +73,15 @@ struct SessionPriceChart: View {
                 }
                 volume
             } else {
-                Text("No session bars published yet. Last price still updates; bars publish on the 5-minute cycle.")
+                Text("No session bars yet. Bars publish every 5 minutes.")
                     .font(Theme.sans(12)).foregroundStyle(Theme.text3)
+                    .lineLimit(1)
+                    .accessibilityIdentifier("price-empty-note")
             }
         }
-        .padding(candles.count > 1 ? 14 : 10)
-        .padding(.bottom, candles.count > 1 ? 0 : 18)
+        .padding(.top, candles.count > 1 ? 14 : 8)
+        .padding(.horizontal, candles.count > 1 ? 14 : 10)
+        .padding(.bottom, candles.count > 1 ? 14 : 8)
         .card(16)
         .onChange(of: scrub) { _, _ in FeedbackEngine.shared.scrub() }
     }
