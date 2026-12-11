@@ -172,7 +172,7 @@ final class WalkScreens: XCTestCase {
 
     private func assertLevelsClearTheDock(_ app: XCUIApplication) {
         let dock = app.buttons["tab-live"]
-        let scroll = app.descendants(matching: .any)["live-scroll"]
+        let scroll = app.scrollViews["live-scroll"].firstMatch
         XCTAssertTrue(scroll.waitForExistence(timeout: 4))
         for id in ["level-flip", "level-em"] {
             let matches = app.descendants(matching: .any).matching(identifier: id)

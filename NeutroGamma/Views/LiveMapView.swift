@@ -29,6 +29,7 @@ struct LiveMapView: View {
             .padding(14)
             .accessibilityIdentifier("screen-live")
         }
+        .accessibilityIdentifier("live-scroll")
         .clearsDock()
         .contentMargins(.bottom, DockMetrics.height, for: .scrollContent)
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -36,7 +37,6 @@ struct LiveMapView: View {
                 .frame(height: DockMetrics.height)
                 .accessibilityHidden(true)
         }
-        .accessibilityIdentifier("live-scroll")
         .refreshable { await store.forceRefresh() }
         }
     }
