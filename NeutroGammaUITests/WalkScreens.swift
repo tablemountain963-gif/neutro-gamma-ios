@@ -31,6 +31,7 @@ final class WalkScreens: XCTestCase {
             }
             if tab == "tab-gamma" {
                 assertGammaCentred(app)
+                assertLadderRows(app, mode: "Net gamma")
             }
             shot(app, name: tab)
             if tab == "tab-live" {
@@ -42,6 +43,9 @@ final class WalkScreens: XCTestCase {
                 XCTAssertFalse(scale.label.contains("0.00"), scale.label)
                 XCTAssertTrue(scale.label.contains("719"), scale.label)
                 XCTAssertFalse(app.staticTexts["Call"].exists, "Price chart still draws a stray Call label")
+                _ = scrollLive(app, until: "GEX BY STRIKE")
+                assertGexBars(app)
+                shot(app, name: "tab-live-gex")
                 _ = scrollLive(app, until: "NET GEX")
                 shot(app, name: "tab-live-path")
                 assertClearsDock(app, endID: "screen-end-live", dockID: "tab-live")
@@ -52,6 +56,12 @@ final class WalkScreens: XCTestCase {
                 XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'the box'")).firstMatch.exists)
             }
             if tab == "tab-gamma" {
+                app.buttons["Delta-adjusted"].tap()
+                assertLadderRows(app, mode: "Delta-adjusted")
+                shot(app, name: "tab-gamma-da")
+                app.buttons["Net gamma"].tap()
+                assertLadderRows(app, mode: "Net gamma")
+                shot(app, name: "tab-gamma-net")
                 scrollLadderToTop(app)
                 let columns = app.descendants(matching: .any).matching(identifier: "gamma-columns")
                 XCTAssertTrue(columns.firstMatch.waitForExistence(timeout: 6))
@@ -87,6 +97,12 @@ final class WalkScreens: XCTestCase {
             if tab == "tab-signals" {
                 XCTAssertTrue(app.staticTexts["PLAYBOOK BIAS"].waitForExistence(timeout: 5))
                 XCTAssertTrue(app.staticTexts["WATCH FEED"].waitForExistence(timeout: 2))
+                let feed = app.descendants(matching: .any).matching(identifier: "watch-feed").firstMatch
+                XCTAssertTrue(feed.waitForExistence(timeout: 2))
+                let note = feed.label.contains("No watch notes for SPY in this session.")
+                    || (feed.label.contains("11:06:15") && feed.label.contains("719/723"))
+                XCTAssertTrue(note, feed.label)
+                XCTAssertNotEqual(feed.label.trimmingCharacters(in: .whitespacesAndNewlines), "11:06:15")
                 XCTAssertTrue(app.staticTexts["PAPER · NOT POSTED"].exists)
                 XCTAssertTrue(app.staticTexts["LONG"].exists)
                 let headline = app.descendants(matching: .any).matching(identifier: "bias-headline").firstMatch
@@ -134,7 +150,16 @@ final class WalkScreens: XCTestCase {
             if module == "learning" {
                 XCTAssertFalse(app.staticTexts["Cw Roll Up"].exists)
                 XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Dag Long'")).firstMatch.exists)
-                XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '+$0' OR label CONTAINS '−$0'")).firstMatch.exists)
+                let source = app.staticTexts["BY SOURCE"]
+                XCTAssertTrue(source.waitForExistence(timeout: 4))
+                var scrolls = 0
+                while scrolls < 6 && source.exists && (!source.isHittable || source.frame.maxY > app.buttons["tab-more"].frame.minY - 8) {
+                    app.swipeUp()
+                    scrolls += 1
+                }
+                shot(app, name: "more-learning-pnl")
+                let zeros = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '+$0' OR label CONTAINS '−$0'"))
+                XCTAssertEqual(zeros.count, 0, zeros.firstMatch.label)
             }
             if module == "uoa" {
                 XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '/ /'")).firstMatch.exists)
@@ -214,6 +239,25 @@ final class WalkScreens: XCTestCase {
             }
             XCTAssertTrue(tile.isHittable, "\(id) left the screen after \(swipes) swipes \(tile.frame)")
             XCTAssertLessThanOrEqual(tile.frame.maxY, limit, "\(id) \(tile.frame) sits under \(dock.frame) after \(swipes) swipes")
+        }
+    }
+
+    private func assertLadderRows(_ app: XCUIApplication, mode: String) {
+        let cells = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'strike-' OR identifier == 'ladder-king'"))
+        let visible = cells.allElementsBoundByIndex.filter { $0.isHittable && $0.frame.height > 8 }
+        XCTAssertGreaterThanOrEqual(visible.count, 8, "\(mode) shows \(visible.count) ladder rows")
+        for cell in visible {
+            XCTAssertNotNil(cell.label.range(of: #"net [0-9−-]"#, options: .regularExpression), "\(mode) \(cell.label)")
+            XCTAssertFalse(cell.label.contains("net —"), cell.label)
+            XCTAssertFalse(cell.label.contains("net 0 ") || cell.label.hasSuffix("net 0"), cell.label)
+        }
+    }
+
+    private func assertGexBars(_ app: XCUIApplication) {
+        let bars = app.descendants(matching: .any).matching(identifier: "gex-bar")
+        XCTAssertGreaterThanOrEqual(bars.count, 8, "GEX by strike has \(bars.count) bars")
+        for bar in bars.allElementsBoundByIndex {
+            XCTAssertNotNil(bar.label.range(of: #"Strike \d"#, options: .regularExpression), bar.label)
         }
     }
 

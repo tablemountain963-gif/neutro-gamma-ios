@@ -153,7 +153,7 @@ struct GammaMapView: View {
             columnHeader
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(spacing: 1) {
+                    VStack(spacing: 1) {
                         Color.clear
                             .frame(height: 8)
                             .id("ladder-top")
@@ -169,17 +169,15 @@ struct GammaMapView: View {
                 .clearsDock()
                 .accessibilityIdentifier("gamma-ladder")
                 .refreshable { await store.forceRefresh() }
-                .onAppear { alignLadder(proxy) }
-                .task(id: store.symbol) {
-                    try? await Task.sleep(nanoseconds: 400_000_000)
+                .task(id: store.ladder?.rows.count ?? 0) {
+                    await Task.yield()
                     alignLadder(proxy)
                 }
-                .onChange(of: store.symbol) { _, _ in alignLadder(proxy) }
-            .onChange(of: store.pendingScroll) { _, id in
-                guard let id else { return }
-                withAnimation(.spring(duration: 0.25)) { proxy.scrollTo(id, anchor: .center) }
-                store.pendingScroll = nil
-            }
+                .onChange(of: store.pendingScroll) { _, id in
+                    guard let id else { return }
+                    withAnimation(.spring(duration: 0.25)) { proxy.scrollTo(id, anchor: .center) }
+                    store.pendingScroll = nil
+                }
                 .gesture(scrubGesture)
             }
         }
@@ -187,11 +185,14 @@ struct GammaMapView: View {
     }
 
     private func alignLadder(_ proxy: ScrollViewProxy) {
-        // Keep the King a little below the column header so its top is not clipped.
-        if let king = store.ladder?.king {
-            proxy.scrollTo("k\(king)", anchor: UnitPoint(x: 0.5, y: 0.16))
+        let rows = store.ladder?.rows ?? []
+        guard !rows.isEmpty else { return }
+        // Scroll only after the strike ids exist. A LazyVStack scroll-to-King
+        // before those rows were built parked the viewport on empty space.
+        if let king = store.ladder?.king, rows.contains(where: { abs($0.strike - king) < 0.01 }) {
+            proxy.scrollTo("k\(king)", anchor: UnitPoint(x: 0.5, y: 0.22))
         } else {
-            proxy.scrollTo("spot", anchor: UnitPoint(x: 0.5, y: 0.4))
+            proxy.scrollTo("ladder-top", anchor: .top)
         }
     }
 

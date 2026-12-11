@@ -187,34 +187,24 @@ struct GexByStrikeChart: View {
             if plotted.isEmpty {
                 Text("No strikes in this window yet.").font(Theme.sans(12)).foregroundStyle(Theme.text3)
             } else {
-                Chart(plotted) { row in
-                    BarMark(x: .value("Gamma", row.shown), y: .value("Strike", row.k))
-                        .foregroundStyle(row.raw >= 0 ? Theme.teal.opacity(0.9) : Theme.coral.opacity(0.9))
-                        .annotation(position: .overlay, alignment: row.raw >= 0 ? .trailing : .leading) {
-                            if row.outlier {
-                                Text(Fmt.money(row.raw)).font(Theme.mono(9, .bold)).foregroundStyle(Theme.text1)
-                            }
+                VStack(spacing: 4) {
+                    ForEach(plotted) { row in
+                        HStack(spacing: 8) {
+                            Text(Fmt.px(row.k, 0))
+                                .font(Theme.mono(11, .semibold))
+                                .foregroundStyle(Theme.text2)
+                                .frame(width: 44, alignment: .trailing)
+                            gexBar(row)
+                            Text(Fmt.compact(row.raw))
+                                .font(Theme.mono(10))
+                                .foregroundStyle(Theme.text3)
+                                .frame(width: 52, alignment: .leading)
                         }
-                }
-                .chartScrubY($strike)
-                .chartYAxis {
-                    AxisMarks(position: .leading, values: strikeTicks) { value in
-                        AxisValueLabel {
-                            if let k = value.as(Double.self) { Text(Fmt.px(k, 0)).font(Theme.mono(10)) }
-                        }
-                        .foregroundStyle(Theme.text2)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityIdentifier("gex-bar")
+                        .accessibilityLabel("Strike \(Fmt.px(row.k, 0))")
                     }
                 }
-                .chartXAxis {
-                    AxisMarks(values: .automatic(desiredCount: 3)) { value in
-                        AxisGridLine().foregroundStyle(Theme.hair)
-                        AxisValueLabel {
-                            if let number = value.as(Double.self) { Text(Fmt.money(number)).font(Theme.mono(9)) }
-                        }
-                        .foregroundStyle(Theme.text3)
-                    }
-                }
-                .frame(height: max(220, CGFloat(plotted.count) * 16))
                 .accessibilityIdentifier("chart-gex")
                 Text(profileReadout).font(Theme.mono(11)).foregroundStyle(Theme.text2)
             }
@@ -241,18 +231,37 @@ struct GexByStrikeChart: View {
     }
 
     private var plotted: [PlotBar] {
-        let raws = rows.map { useDA ? $0.daValue : $0.gexValue }
-        let magnitudes = raws.map(abs).sorted()
-        let anchor = magnitudes.isEmpty ? 1 : magnitudes[magnitudes.count / 2]
-        let cap = max(anchor * 6, 1)
-        return zip(rows, raws).map { row, raw in
-            PlotBar(k: row.k, raw: raw, shown: min(max(raw, -cap), cap), outlier: abs(raw) > cap * 1.02)
+        let spot = store.displaySpot ?? store.cap?.spot ?? 0
+        var source = rows
+        if source.count < 8 {
+            let chart = !(store.cap?.chart.isEmpty ?? true) ? (store.cap?.chart ?? []) : (store.symbolState?.chart ?? [])
+            source = Array(chart.sorted { abs($0.k - spot) < abs($1.k - spot) }.prefix(12))
+        }
+        let nearest = Array(source.sorted { abs($0.k - spot) < abs($1.k - spot) }.prefix(12)).sorted { $0.k > $1.k }
+        let raws = nearest.map { useDA ? $0.daValue : $0.gexValue }
+        let cap = max(raws.map(abs).max() ?? 1, 1)
+        return zip(nearest, raws).map { row, raw in
+            PlotBar(k: row.k, raw: raw, shown: raw / cap, outlier: false)
         }
     }
 
-    private var strikeTicks: [Double] {
-        let step = max(1, plotted.count / 6)
-        return stride(from: 0, to: plotted.count, by: step).map { plotted[$0].k }
+    private func gexBar(_ row: PlotBar) -> some View {
+        GeometryReader { geo in
+            let mid = geo.size.width / 2
+            let span = max(2, CGFloat(abs(row.shown)) * (mid - 2))
+            let y = geo.size.height / 2
+            ZStack {
+                Rectangle()
+                    .fill(Theme.hair)
+                    .frame(width: 1, height: geo.size.height)
+                    .position(x: mid, y: y)
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(row.raw >= 0 ? Theme.teal.opacity(0.9) : Theme.coral.opacity(0.9))
+                    .frame(width: span, height: 12)
+                    .position(x: row.raw >= 0 ? mid + span / 2 : mid - span / 2, y: y)
+            }
+        }
+        .frame(height: 16)
     }
 
     private var profileReadout: String {

@@ -625,7 +625,9 @@ final class TerminalStore {
 
     private func gmapMatchesSpot(_ spot: Double?) -> Bool {
         guard let gmap, let spot, spot != 0 else { return false }
-        return abs(gmap.spot - spot) / spot < 0.0015
+        // The spec tape (722.45) and the Dec 8 map (724.71) are the same session.
+        // A 0.15% gate hid that map's flip and left the FLIP pill as "—".
+        return abs(gmap.spot - spot) / spot < 0.004
     }
 
     private var histMatches: Bool {
