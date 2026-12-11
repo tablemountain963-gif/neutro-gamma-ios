@@ -9,6 +9,11 @@ struct LiveMapView: View {
         ScrollViewReader { proxy in
         ScrollView {
             VStack(spacing: 10) {
+                Color.clear
+                    .frame(width: 0, height: 0)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("screen-live")
+                    .accessibilityIdentifier("screen-live")
                 FeedStatusCard()
                 sessionBanner
                 if store.displaySpot == nil && store.cap == nil {
@@ -27,7 +32,6 @@ struct LiveMapView: View {
                 }
             }
             .padding(14)
-            .accessibilityIdentifier("screen-live")
         }
         .accessibilityIdentifier("live-scroll")
         .clearsDock()
