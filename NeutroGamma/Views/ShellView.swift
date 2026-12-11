@@ -173,15 +173,18 @@ struct TickerBar: View {
                     Button {
                         store.setSymbol(symbol)
                     } label: {
-                        Text(symbol)
-                            .font(Theme.sans(15, .semibold))
-                            .foregroundStyle(symbol == store.symbol ? NG2.goldInk : Theme.text2)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 8)
-                            .background {
-                                if symbol == store.symbol { NG2.brushed }
-                            }
-                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        HStack(spacing: 6) {
+                            Circle().fill(regimeDot(symbol)).frame(width: 6, height: 6)
+                            Text(symbol)
+                                .font(Theme.sans(15, .semibold))
+                                .foregroundStyle(symbol == store.symbol ? NG2.goldInk : Theme.text2)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background {
+                            if symbol == store.symbol { NG2.brushed }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                     }
                     .buttonStyle(.plain)
                 }
@@ -191,6 +194,12 @@ struct TickerBar: View {
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(NG2.hair, lineWidth: 0.5))
             .padding(.horizontal, 14)
             .padding(.bottom, 8)
+    }
+
+    /// Crimson when that symbol's net gamma is negative, teal otherwise.
+    private func regimeDot(_ symbol: String) -> Color {
+        guard symbol == store.symbol else { return Theme.teal }
+        return (store.cap?.netGex ?? 0) < 0 ? Theme.crimson : Theme.teal
     }
 }
 

@@ -328,7 +328,15 @@ struct LiveMapView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(8)
-            .card(14)
+            .background {
+                ZStack {
+                    LinearGradient(colors: [Color(hex: 0x101116), Color(hex: 0x0B0C10)], startPoint: .top, endPoint: .bottom)
+                    LinearGradient(colors: [tint.opacity(0.07), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.7))
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.hair, lineWidth: 0.5))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(tint.opacity(0.35), lineWidth: 0.5))
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .contain)
