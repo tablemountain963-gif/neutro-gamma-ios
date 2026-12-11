@@ -73,7 +73,15 @@ final class WalkScreens: XCTestCase {
                 revealLiveTop(app, marker: "Invesco QQQ Trust")
                 XCTAssertTrue(app.staticTexts["649.97"].waitForExistence(timeout: 4))
                 XCTAssertTrue(app.staticTexts["CALL WALL"].exists)
+                XCTAssertTrue(app.staticTexts["Waiting for map"].exists)
+                XCTAssertFalse(app.staticTexts["No flip in range"].exists)
                 XCTAssertFalse(app.staticTexts["No capture yet for QQQ"].exists)
+                let waiting = app.staticTexts["Waiting for bars"]
+                XCTAssertTrue(waiting.waitForExistence(timeout: 4))
+                let dock = app.buttons["tab-live"]
+                let aboveDock = waiting.frame.maxY <= dock.frame.minY - 4
+                let belowDock = waiting.frame.minY >= dock.frame.maxY
+                XCTAssertTrue(aboveDock || belowDock, "Waiting for bars \(waiting.frame) is sliced by \(dock.frame)")
                 shot(app, name: "tab-qqq")
                 selectSymbol(app, "IWM")
                 XCTAssertTrue(app.staticTexts["No capture yet for IWM"].waitForExistence(timeout: 4))

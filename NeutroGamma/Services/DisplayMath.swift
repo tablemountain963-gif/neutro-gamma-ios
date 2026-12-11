@@ -75,6 +75,13 @@ public enum LabelRepeat {
     }
 }
 
+public enum FlipTileCopy {
+    /// The tile value is the re-priced Gamma Map flip. A cumulative print is not that flip.
+    public static func missing(cumulative: Double?) -> String {
+        cumulative == nil ? "No flip in range" : "Waiting for map"
+    }
+}
+
 public enum LadderBarSign {
     /// The row wash follows the value the selected ladder mode displays.
     public static func isPositive(net: Double?, deltaAdjusted: Double?, modeIsDeltaAdjusted: Bool) -> Bool {

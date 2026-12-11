@@ -14,13 +14,18 @@ struct SessionPriceChart: View {
             HStack {
                 Text("PRICE").sectionCaption()
                 Spacer()
-                picker
+                if candles.count > 1 { picker }
             }
-            Text(candles.count > 1 ? priceLabel : "Price scale unavailable")
-                .font(Theme.mono(11))
+            if candles.count > 1 {
+                Text(priceLabel)
+                    .font(Theme.mono(11))
+                    .foregroundStyle(Theme.text2)
+                    .accessibilityIdentifier("chart-price-caption")
+            }
+            Text(subtitle)
+                .font(Theme.sans(12))
                 .foregroundStyle(Theme.text2)
-                .accessibilityIdentifier("chart-price-caption")
-            Text(subtitle).font(Theme.sans(12)).foregroundStyle(Theme.text2)
+                .accessibilityIdentifier(candles.count > 1 ? "chart-price-session" : "price-waiting")
             if candles.count > 1 {
                 Chart {
                     ForEach(candles) { bar in
@@ -72,7 +77,8 @@ struct SessionPriceChart: View {
                     .font(Theme.sans(12)).foregroundStyle(Theme.text3)
             }
         }
-        .padding(14)
+        .padding(candles.count > 1 ? 14 : 10)
+        .padding(.bottom, candles.count > 1 ? 0 : 18)
         .card(16)
         .onChange(of: scrub) { _, _ in FeedbackEngine.shared.scrub() }
     }

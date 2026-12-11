@@ -18,6 +18,11 @@ final class GammaMathTests: XCTestCase {
         XCTAssertFalse(flip.contains("0DTE net"))
     }
 
+    func testMissingFlipCopyNamesTheReason() {
+        XCTAssertEqual(FlipTileCopy.missing(cumulative: nil), "No flip in range")
+        XCTAssertEqual(FlipTileCopy.missing(cumulative: 641.73), "Waiting for map")
+    }
+
     func testBundledQQQTickFeedsTheLiveMap() throws {
         let tick = try load(TickResponse.self, "api_tick_QQQ")
         let cap = try XCTUnwrap(tick.cap)
