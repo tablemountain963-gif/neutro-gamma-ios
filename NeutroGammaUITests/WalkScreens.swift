@@ -254,8 +254,10 @@ final class WalkScreens: XCTestCase {
             var tile = shown()
             var swipes = 0
             let limit = dock.frame.minY - 4
-            while tile.frame.maxY > limit, swipes < 3 {
-                scroll.swipeUp()
+            while swipes < 3 {
+                let clearOfDock = tile.frame.maxY <= limit
+                if tile.isHittable, clearOfDock { break }
+                if clearOfDock { scroll.swipeDown() } else { scroll.swipeUp() }
                 swipes += 1
                 tile = shown()
             }
