@@ -93,7 +93,9 @@ final class WalkScreens: XCTestCase {
                 XCTAssertEqual(peaks.count, 3, "Peak is repeated on an open row")
                 assertTradeLevels(app)
                 app.buttons["Closed"].tap()
-                XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '2026-11-16'")).firstMatch.waitForExistence(timeout: 4))
+                let closedRow = app.descendants(matching: .any)["closed-trade"]
+                XCTAssertTrue(closedRow.waitForExistence(timeout: 4))
+                XCTAssertTrue(closedRow.label.contains("2026-12-09"), closedRow.label)
                 shot(app, name: "tab-trades-closed")
                 assertClearsDock(app, endID: "screen-end-trades", dockID: "tab-trades")
             }

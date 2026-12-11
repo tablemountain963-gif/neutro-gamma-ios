@@ -294,7 +294,10 @@ struct TradesView: View {
                         ForEach(closed) { row in
                             Button { closedFocus = row } label: {
                                 tradeRow(title: "\(row.symbol ?? "") \(row.option ?? "")", detail: "\(row.day ?? "") · \(DeskWords.phrase(row.reason))", value: Fmt.money(row.pnl1cMid ?? row.pnlMid), up: (row.pnl1cMid ?? row.pnlMid ?? 0) >= 0)
-                            }.buttonStyle(.plain)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(row.symbol ?? "") \(row.option ?? "") \(row.day ?? "")")
+                            .accessibilityIdentifier("closed-trade")
                         }
                     }
                 }
