@@ -23,11 +23,11 @@ final class WalkScreens: XCTestCase {
             XCTAssertTrue(button.waitForExistence(timeout: 8))
             button.tap()
             if tab == "tab-live" {
+                assertHeroFeedPill(app)
                 assertLevelsClearTheDock(app)
                 let spark = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sparkline from'")).firstMatch
                 XCTAssertTrue(spark.waitForExistence(timeout: 4), "Hero sparkline missing")
                 XCTAssertFalse(spark.label.contains("0.00"), spark.label)
-                XCTAssertTrue(app.descendants(matching: .any)["hero-feed-pill"].waitForExistence(timeout: 2))
             }
             if tab == "tab-gamma" {
                 assertGammaCentred(app)
@@ -168,6 +168,30 @@ final class WalkScreens: XCTestCase {
 
     func testLiveWalkNeedsDashboardSecret() throws {
         throw XCTSkip("Live screenshots need the NEUTRO_DASHBOARD_PASSWORD repository secret. This run walks the demo tape only. The password is never stored in the app.")
+    }
+
+    private func assertHeroFeedPill(_ app: XCUIApplication) {
+        let pill = app.descendants(matching: .any)["hero-feed-pill"]
+        if pill.waitForExistence(timeout: 2) { return }
+        let description = app.debugDescription
+        let attachment = XCTAttachment(string: description)
+        attachment.name = "hero-feed-pill-debug"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        XCTFail("hero-feed-pill missing\n\(pillContext(description))")
+    }
+
+    private func pillContext(_ description: String) -> String {
+        let lines = description.components(separatedBy: "\n")
+        let hit = lines.firstIndex { line in
+            line.contains("Demo data") || line.contains("hero-feed-pill") || line.contains("screen-live")
+        }
+        guard let hit else {
+            return lines.prefix(40).joined(separator: "\n")
+        }
+        let start = max(0, hit - 12)
+        let end = min(lines.count, hit + 16)
+        return lines[start..<end].joined(separator: "\n")
     }
 
     private func assertLevelsClearTheDock(_ app: XCUIApplication) {
