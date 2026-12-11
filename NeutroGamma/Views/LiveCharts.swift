@@ -194,18 +194,16 @@ struct GexByStrikeChart: View {
                                 .font(Theme.mono(11, .semibold))
                                 .foregroundStyle(Theme.text2)
                                 .frame(width: 44, alignment: .trailing)
+                                .accessibilityLabel("Strike \(Fmt.px(row.k, 0))")
+                                .accessibilityIdentifier("gex-bar")
                             gexBar(row)
                             Text(Fmt.compact(row.raw))
                                 .font(Theme.mono(10))
                                 .foregroundStyle(Theme.text3)
                                 .frame(width: 52, alignment: .leading)
                         }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityIdentifier("gex-bar")
-                        .accessibilityLabel("Strike \(Fmt.px(row.k, 0))")
                     }
                 }
-                .accessibilityIdentifier("chart-gex")
                 Text(profileReadout).font(Theme.mono(11)).foregroundStyle(Theme.text2)
             }
         }

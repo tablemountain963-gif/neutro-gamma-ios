@@ -173,21 +173,18 @@ struct SignalsView: View {
             return time.isEmpty ? note : "\(time) · \(note)"
         }
         let empty = "No watch notes for \(store.symbol) in this session."
+        let body = notes.isEmpty ? empty : notes.prefix(4).joined(separator: "\n")
         return VStack(alignment: .leading, spacing: 6) {
             Text("WATCH FEED").font(Theme.sans(11, .bold)).tracking(0.8).foregroundStyle(Theme.text3)
-            if notes.isEmpty {
-                Text(empty).font(Theme.sans(13)).foregroundStyle(Theme.text2)
-            } else {
-                ForEach(Array(notes.prefix(4).enumerated()), id: \.offset) { _, line in
-                    Text(line).font(Theme.sans(13)).foregroundStyle(Theme.text2)
-                }
-            }
+            Text(body)
+                .font(Theme.sans(13))
+                .foregroundStyle(Theme.text2)
+                .accessibilityLabel(body)
+                .accessibilityIdentifier("watch-feed")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .card(14)
-        .accessibilityIdentifier("watch-feed")
-        .accessibilityLabel(notes.isEmpty ? empty : notes.prefix(4).joined(separator: " "))
     }
 
     private func signalChip(_ title: String, tint: Color) -> some View {
