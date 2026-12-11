@@ -80,7 +80,7 @@ final class WalkScreens: XCTestCase {
                 XCTAssertTrue(waiting.waitForExistence(timeout: 4))
                 let note = app.descendants(matching: .any)["price-empty-note"]
                 XCTAssertTrue(note.waitForExistence(timeout: 4))
-                XCTAssertEqual(note.label, "No session bars yet. Bars publish every 5 minutes.")
+                XCTAssertEqual(note.label, "No session bars yet. A new print arrives every 5 minutes.")
                 let dock = app.buttons["tab-live"]
                 XCTAssertLessThanOrEqual(waiting.frame.maxY, dock.frame.minY - 4, "Waiting for bars \(waiting.frame) sits under \(dock.frame)")
                 XCTAssertLessThanOrEqual(note.frame.maxY, dock.frame.minY - 4, "Price note \(note.frame) sits under \(dock.frame)")

@@ -73,7 +73,7 @@ struct SessionPriceChart: View {
                 }
                 volume
             } else {
-                Text("No session bars yet. Bars publish every 5 minutes.")
+                Text("No session bars yet. A new print arrives every 5 minutes.")
                     .font(Theme.sans(12)).foregroundStyle(Theme.text3)
                     .lineLimit(1)
                     .accessibilityIdentifier("price-empty-note")

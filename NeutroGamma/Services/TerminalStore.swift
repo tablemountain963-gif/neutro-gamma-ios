@@ -172,6 +172,8 @@ final class TerminalStore {
         if let saved = defaults.string(forKey: "symbol"), IndexBook.contains(saved) { symbol = saved }
         if ProcessInfo.processInfo.arguments.contains("-uitest") {
             demoMode = true
+            symbol = "SPY"
+            demoTape = .spec
             showLogin = false
         }
         muted = defaults.bool(forKey: "muted")

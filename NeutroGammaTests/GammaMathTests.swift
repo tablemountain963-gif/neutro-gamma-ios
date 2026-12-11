@@ -20,6 +20,21 @@ final class GammaMathTests: XCTestCase {
 
     @MainActor
     func testResetLiveStateDropsThePreviousBook() {
+        let defaults = UserDefaults.standard
+        let savedDemo = defaults.object(forKey: "demoMode")
+        let savedSymbol = defaults.string(forKey: "symbol")
+        defer {
+            if let savedDemo = savedDemo as? Bool {
+                defaults.set(savedDemo, forKey: "demoMode")
+            } else {
+                defaults.removeObject(forKey: "demoMode")
+            }
+            if let savedSymbol {
+                defaults.set(savedSymbol, forKey: "symbol")
+            } else {
+                defaults.removeObject(forKey: "symbol")
+            }
+        }
         let store = TerminalStore()
         store.setDemo(true)
         XCTAssertNotNil(store.cap)
