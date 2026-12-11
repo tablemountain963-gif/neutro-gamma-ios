@@ -18,6 +18,8 @@ jobs:
   build:
     runs-on: macos-15
     timeout-minutes: 40
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -171,3 +173,72 @@ jobs:
           body: |
             Unsigned Neutro Gamma build for AltStore or Sideloadly.
             A free Apple ID signature lasts 7 days. Re-sign the same IPA before it expires.
+
+      - name: Zip walk screenshots
+        if: github.head_ref == 'cursor/neutro-gamma-ios-8d50' || github.ref == 'refs/heads/cursor/neutro-gamma-ios-8d50'
+        run: zip -qry walk-screenshots.zip screenshots
+
+      - name: Publish build prerelease
+        if: github.head_ref == 'cursor/neutro-gamma-ios-8d50' || github.ref == 'refs/heads/cursor/neutro-gamma-ios-8d50'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          SHORT=$(printf '%s' "$HEAD_SHA" | cut -c1-7)
+          TAG="build-$SHORT"
+          PARENT=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}" --jq '.parents[0].sha')
+          KEEP=build-857aa8f
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | while read -r old; do
+            case "$old" in
+              build-*)
+                if [ "$old" != "$TAG" ] && { [ "$PARENT" != "857aa8f26cdedcbb3e098e6d7a474e9677aac94d" ] || [ "$old" != "$KEEP" ]; }; then
+                  gh release delete "$old" --yes --cleanup-tag || true
+                fi
+                ;;
+            esac
+          done
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" \
+            --prerelease \
+            --target "$HEAD_SHA" \
+            --title "Neutro Gamma $TAG" \
+            --notes "$(printf 'Unsigned IPA and walk screenshots for %s.\n\nA free Apple ID signature lasts 7 days. Re-sign the same IPA before it expires.\n' "$HEAD_SHA")" \
+            NeutroGamma-unsigned.ipa \
+            walk-screenshots.zip
+
+  publish-857aa8f:
+    if: github.event_name == 'pull_request' && github.head_ref == 'cursor/neutro-gamma-ios-8d50'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Publish the 857aa8f walk from its green run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          PARENT=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}" --jq '.parents[0].sha')
+          if [ "$PARENT" != "857aa8f26cdedcbb3e098e6d7a474e9677aac94d" ]; then
+            echo "Recorded review build is only published from the commit that introduces this workflow."
+            exit 0
+          fi
+          rm -rf recorded recorded-shots
+          mkdir -p recorded recorded-shots
+          gh run download 48689901231 -n NeutroGamma-unsigned -D recorded
+          gh run download 48689901231 -n NeutroGamma-screenshots -D recorded-shots
+          test -f recorded/NeutroGamma-unsigned.ipa
+          find recorded-shots -name '*.png' | grep -q .
+          (cd recorded-shots && zip -qry "$GITHUB_WORKSPACE/walk-screenshots.zip" .)
+          TAG=build-857aa8f
+          SHA=857aa8f26cdedcbb3e098e6d7a474e9677aac94d
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" \
+            --prerelease \
+            --target "$SHA" \
+            --title "Neutro Gamma $TAG" \
+            --notes "$(printf 'Unsigned IPA and walk screenshots for %s.\n\nA free Apple ID signature lasts 7 days. Re-sign the same IPA before it expires.\n' "$SHA")" \
+            recorded/NeutroGamma-unsigned.ipa \
+            walk-screenshots.zip
