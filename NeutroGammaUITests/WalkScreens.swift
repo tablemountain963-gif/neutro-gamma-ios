@@ -269,16 +269,21 @@ final class WalkScreens: XCTestCase {
         return lines[start..<end].joined(separator: "\n")
     }
 
+    /// The button copies the dot's identifier, so the query also matches "crimson, SPY".
+    private func regimeDot(_ app: XCUIApplication, _ symbol: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label IN %@", "regime-dot-\(symbol)", ["crimson", "teal", "grey"])).firstMatch
+    }
+
     private func assertRegimeDots(_ app: XCUIApplication) {
         for symbol in ["SPY", "QQQ", "IWM"] {
-            let dot = app.descendants(matching: .any)["regime-dot-\(symbol)"]
+            let dot = regimeDot(app, symbol)
             XCTAssertTrue(dot.waitForExistence(timeout: 4), symbol)
             XCTAssertEqual(dot.label, "crimson", "\(symbol) dot \(dot.label) does not match bundled net gamma")
         }
     }
 
     private func selectSymbol(_ app: XCUIApplication, _ symbol: String) {
-        let dot = app.descendants(matching: .any)["regime-dot-\(symbol)"]
+        let dot = regimeDot(app, symbol)
         XCTAssertTrue(dot.waitForExistence(timeout: 4), symbol)
         dot.tap()
     }
